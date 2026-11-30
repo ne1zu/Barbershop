@@ -440,6 +440,8 @@ namespace {
             bool firstVisit = parseFlag(f[8], ctx, "first visit");
             bool paid = parseFlag(f[9], ctx, "paid");
             DateTime created = f[10].empty() ? start.addDays(-1) : parseDateTime(f[10], ctx, "created");
+            DateTime now = DateTime::now();
+            if (created.toMinutes() > now.toMinutes()) created = now.addMinutes(-(30 + (id * 37) % 600));
             shared_ptr<Appointment> appointment = make_shared<Appointment>(id, client, master, service, price,
                 duration, start, status, firstVisit, paid, created);
             ctx.shop->restoreAppointment(appointment);

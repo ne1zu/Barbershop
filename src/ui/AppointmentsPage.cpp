@@ -46,13 +46,10 @@ AppointmentsPage::AppointmentsPage(AppContext* contextValue, QWidget* parent)
     table = makeTable({ "№", QString::fromUtf8("Дата"), QString::fromUtf8("Время"), QString::fromUtf8("Создана"), QString::fromUtf8("Клиент"),
         QString::fromUtf8("Мастер"), QString::fromUtf8("Услуга"), QString::fromUtf8("Цена"),
         QString::fromUtf8("Статус"), QString::fromUtf8("Оплата") });
-    fixColumn(table, 0, 84);
-    fixColumn(table, 1, 124);
-    fixColumn(table, 2, 134);
-    fixColumn(table, 3, 150);
-    fixColumn(table, 7, 118);
-    fixColumn(table, 8, 150);
-    fixColumn(table, 9, 130);
+    const int compactColumns[] = { 0, 1, 2, 3, 7, 8, 9 };
+    for (int column : compactColumns) {
+        table->horizontalHeader()->setSectionResizeMode(column, QHeaderView::ResizeToContents);
+    }
     useBadgeColumn(table, 8);
     useBadgeColumn(table, 9);
     root->addWidget(table, 1);

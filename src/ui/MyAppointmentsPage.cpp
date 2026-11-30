@@ -1,6 +1,7 @@
 #include "MyAppointmentsPage.h"
 #include <QComboBox>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QLabel>
 #include <QPushButton>
 #include <QTableWidget>
@@ -31,8 +32,10 @@ MyAppointmentsPage::MyAppointmentsPage(AppContext* contextValue, QWidget* parent
     table = makeTable({ QString::fromUtf8("Дата"), QString::fromUtf8("Время"), QString::fromUtf8("Создана"), QString::fromUtf8("Мастер"),
         QString::fromUtf8("Услуга"), QString::fromUtf8("Цена"), QString::fromUtf8("Статус") });
     root->addWidget(table, 1);
-    fixColumn(table, 2, 150);
-    fixColumn(table, 6, 150);
+    const int compactColumns[] = { 0, 1, 2, 5, 6 };
+    for (int column : compactColumns) {
+        table->horizontalHeader()->setSectionResizeMode(column, QHeaderView::ResizeToContents);
+    }
 
     emptyLabel = makeLabel(QString::fromUtf8("У вас нет предстоящих записей. Перейдите в раздел «Записаться»."), "emptyState");
     emptyLabel->setAlignment(Qt::AlignCenter);

@@ -335,6 +335,15 @@ namespace {
     public:
         explicit BadgeDelegate(QObject* parent) : QStyledItemDelegate(parent) {}
 
+        QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+            QSize size = QStyledItemDelegate::sizeHint(option, index);
+            QFont font = option.font;
+            font.setBold(true);
+            font.setPixelSize(11);
+            size.setWidth(QFontMetrics(font).horizontalAdvance(index.data().toString()) + 44);
+            return size;
+        }
+
         void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
             QStyleOptionViewItem plain(option);
             initStyleOption(&plain, index);
