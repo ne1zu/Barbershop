@@ -8,6 +8,8 @@
 #include <sstream>
 #include <unordered_map>
 #include <vector>
+#include "config.h"
+#include "utils.h"
 #include "exceptions/exceptions.h"
 
 using namespace std;
@@ -32,12 +34,12 @@ namespace {
     const size_t SECTION_FIELD_COUNT = 2;
     const size_t SHOP_FIELD_COUNT = 2;
     const size_t SERVICE_FIELD_COUNT = 4;
-    const size_t CLIENT_FIELD_COUNT = 9;
+    const size_t CLIENT_FIELD_COUNT = 11;
     const size_t NOTE_FIELD_COUNT = 2;
     const size_t MASTER_FIELD_COUNT = 10;
     const size_t OFFER_FIELD_COUNT = 4;
     const size_t ADMINISTRATOR_FIELD_COUNT = 6;
-    const size_t APPOINTMENT_FIELD_COUNT = 10;
+    const size_t APPOINTMENT_FIELD_COUNT = 11;
     const size_t PAYMENT_FIELD_COUNT = 6;
 
     struct LoadContext {
@@ -90,7 +92,7 @@ namespace {
                 << client->getPhone() << FIELD_SEPARATOR << (client->isBanned() ? 1 : 0) << FIELD_SEPARATOR
                 << client->getBanReason() << FIELD_SEPARATOR << client->getVisitsCount() << FIELD_SEPARATOR
                 << client->getNoShowCount() << FIELD_SEPARATOR << client->getCancelCount() << FIELD_SEPARATOR
-                << client->getTotalSpent() << '\n';
+                << client->getTotalSpent() << FIELD_SEPARATOR << client->getPasswordHash() << FIELD_SEPARATOR << client->getLogin() << '\n';
         }
     }
 
@@ -142,7 +144,7 @@ namespace {
                 << FIELD_SEPARATOR << appointment->getStart().toString() << FIELD_SEPARATOR
                 << statusToString(appointment->getStatus()) << FIELD_SEPARATOR
                 << (appointment->isFirstVisit() ? 1 : 0) << FIELD_SEPARATOR
-                << (appointment->isPaid() ? 1 : 0) << '\n';
+                << (appointment->isPaid() ? 1 : 0) << FIELD_SEPARATOR << appointment->getCreatedAt().toString() << '\n';
         }
     }
 
@@ -315,10 +317,25 @@ namespace {
         }
     }
 
+    string legacyClientLogin(int id, const string& phone) {
+        if (phone == "+375291110001") return "dmitry";
+        if (phone == "+375291110002") return "sergey";
+        if (phone == "+375291110003") return "oleg";
+        if (phone == "+375291110004") return "pavel";
+        return "client" + to_string(id);
+    }
+
     void readClients(LoadContext& ctx) {
         int count = readSectionHeader(ctx, CLIENTS_SECTION);
         for (int i = 0; i < count; i++) {
-            vector<string> f = readFields(ctx, CLIENT_FIELD_COUNT);
+            vector<string> f = splitLine(readLine(ctx));
+            bool hasLogin = f.size() == CLIENT_FIELD_COUNT;
+            if (f.size() == CLIENT_FIELD_COUNT - 2) f.push_back(hashPassword(DEFAULT_CLIENT_PASSWORD));
+            if (f.size() == CLIENT_FIELD_COUNT - 1) f.push_back("");
+            if (f.size() != CLIENT_FIELD_COUNT) {
+                throw FileFormatException(ctx.lineNumber,
+                    "ожидалось полей: " + to_string(CLIENT_FIELD_COUNT) + ", найдено: " + to_string(f.size()));
+            }
             int id = parseId(f[0], ctx, "client id");
             requireNewId(ctx.clients, id, ctx, "Client");
             bool banned = parseFlag(f[3], ctx, "banned");
@@ -331,6 +348,11 @@ namespace {
             double spent = parseDouble(f[8], ctx, "spent");
             shared_ptr<Client> client = make_shared<Client>(id, f[1], f[2], banned, f[4], visits, noShows,
                 cancels, spent);
+            if (f[9].empty() || !isDigits(f[9])) {
+                throw FileFormatException(ctx.lineNumber, "поле «password» повреждено");
+            }
+            client->setPasswordHash(f[9]);
+            client->setLogin(hasLogin ? f[10] : legacyClientLogin(id, f[2]));
             *ctx.shop += client;
             ctx.clients[id] = client;
         }
@@ -397,7 +419,12 @@ namespace {
     void readAppointments(LoadContext& ctx) {
         int count = readSectionHeader(ctx, APPOINTMENTS_SECTION);
         for (int i = 0; i < count; i++) {
-            vector<string> f = readFields(ctx, APPOINTMENT_FIELD_COUNT);
+            vector<string> f = splitLine(readLine(ctx));
+            if (f.size() == APPOINTMENT_FIELD_COUNT - 1) f.push_back("");
+            if (f.size() != APPOINTMENT_FIELD_COUNT) {
+                throw FileFormatException(ctx.lineNumber,
+                    "ожидалось полей: " + to_string(APPOINTMENT_FIELD_COUNT) + ", найдено: " + to_string(f.size()));
+            }
             int id = parseId(f[0], ctx, "appointment id");
             requireNewId(ctx.appointments, id, ctx, "Appointment");
             shared_ptr<Client> client = requireExisting(ctx.clients, parseId(f[1], ctx, "client id"), ctx, "Client");
@@ -412,8 +439,9 @@ namespace {
             }
             bool firstVisit = parseFlag(f[8], ctx, "first visit");
             bool paid = parseFlag(f[9], ctx, "paid");
+            DateTime created = f[10].empty() ? start.addDays(-1) : parseDateTime(f[10], ctx, "created");
             shared_ptr<Appointment> appointment = make_shared<Appointment>(id, client, master, service, price,
-                duration, start, status, firstVisit, paid);
+                duration, start, status, firstVisit, paid, created);
             ctx.shop->restoreAppointment(appointment);
             ctx.appointments[id] = appointment;
         }

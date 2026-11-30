@@ -7,7 +7,8 @@
 int Client::counter = 1;
 
 Client::Client()
-    : Person(0, "", ""), banned(false), visitsCount(0), noShowCount(0), cancelCount(0), totalSpent(0.0) {
+    : Person(0, "", ""), banned(false), visitsCount(0), noShowCount(0), cancelCount(0), totalSpent(0.0),
+    passwordHash(hashPassword(DEFAULT_CLIENT_PASSWORD)) {
 }
 
 Client::Client(std::string_view nameValue, std::string_view phoneValue)
@@ -16,7 +17,8 @@ Client::Client(std::string_view nameValue, std::string_view phoneValue)
 
 Client::Client(int idValue, std::string_view nameValue, std::string_view phoneValue, bool bannedValue,
     std::string_view reason, int visits, int noShows, int cancels, double spent)
-    : Person(idValue, "", ""), banned(false), visitsCount(0), noShowCount(0), cancelCount(0), totalSpent(0.0) {
+    : Person(idValue, "", ""), banned(false), visitsCount(0), noShowCount(0), cancelCount(0), totalSpent(0.0),
+    passwordHash(hashPassword(DEFAULT_CLIENT_PASSWORD)) {
     if (idValue <= 0) throw InvalidDataException("номер клиента", "должно быть положительным");
     setName(nameValue);
     setPhone(phoneValue);
@@ -28,6 +30,7 @@ Client::Client(int idValue, std::string_view nameValue, std::string_view phoneVa
     cancelCount = cancels;
     totalSpent = spent;
     if (bannedValue) ban(reason);
+    login = "client" + std::to_string(idValue);
     if (counter <= idValue) counter = idValue + 1;
 }
 
@@ -37,6 +40,29 @@ int Client::getCancelCount() const { return cancelCount; }
 double Client::getTotalSpent() const { return totalSpent; }
 std::string Client::getBanReason() const { return banReason; }
 const std::vector<std::string>& Client::getNotes() const { return notes; }
+std::string Client::getLogin() const { return login; }
+
+void Client::setLogin(std::string_view loginValue) {
+    if (!isValidLogin(loginValue)) {
+        throw InvalidDataException("логин", "3–20 символов: латинские буквы, цифры или «_»");
+    }
+    login = loginValue;
+}
+
+std::string Client::getPasswordHash() const { return passwordHash; }
+
+bool Client::checkPassword(std::string_view password) const {
+    return passwordHash == hashPassword(password);
+}
+
+void Client::setPassword(std::string_view password) {
+    passwordHash = makePasswordHash(password);
+}
+
+void Client::setPasswordHash(const std::string& hash) {
+    if (hash.empty() || !isDigits(hash)) throw InvalidDataException("пароль клиента", "повреждённое значение");
+    passwordHash = hash;
+}
 
 bool Client::isBanned() const { return banned; }
 bool Client::isNew() const { return visitsCount == 0; }

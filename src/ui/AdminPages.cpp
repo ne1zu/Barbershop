@@ -355,33 +355,6 @@ DataPage::DataPage(AppContext* contextValue, QWidget* parent) : PageBase(context
     QGridLayout* grid = new QGridLayout;
     grid->setSpacing(16);
 
-    QFrame* saveCard = makeCard();
-    QVBoxLayout* saveBox = new QVBoxLayout(saveCard);
-    saveBox->setContentsMargins(22, 20, 22, 20);
-    saveBox->setSpacing(10);
-    saveBox->addWidget(makeLabel(QString::fromUtf8("Сохранить состояние"), "sectionTitle"));
-    QLabel* saveText = makeLabel(QString::fromUtf8("Клиенты, мастера, услуги, записи и платежи записываются в файл %1. "
-        "Программа также сохраняет состояние автоматически при выходе.").arg(STATE_FILE_NAME), "muted");
-    saveText->setWordWrap(true);
-    saveBox->addWidget(saveText);
-    saveBox->addStretch(1);
-    QPushButton* saveButton = makeButton(QString::fromUtf8("Сохранить сейчас"), "primary");
-    saveBox->addWidget(saveButton);
-
-    QFrame* loadCard = makeCard();
-    QVBoxLayout* loadBox = new QVBoxLayout(loadCard);
-    loadBox->setContentsMargins(22, 20, 22, 20);
-    loadBox->setSpacing(10);
-    loadBox->addWidget(makeLabel(QString::fromUtf8("Загрузить из файла"), "sectionTitle"));
-    QLabel* loadText = makeLabel(QString::fromUtf8("Текущие данные будут заменены содержимым файла %1. "
-        "Если файл повреждён, программа сообщит об ошибке и оставит данные без изменений. После загрузки потребуется войти заново.")
-        .arg(STATE_FILE_NAME), "muted");
-    loadText->setWordWrap(true);
-    loadBox->addWidget(loadText);
-    loadBox->addStretch(1);
-    QPushButton* loadButton = makeButton(QString::fromUtf8("Загрузить"), "ghost");
-    loadBox->addWidget(loadButton);
-
     QFrame* reportCard = makeCard();
     QVBoxLayout* reportBox = new QVBoxLayout(reportCard);
     reportBox->setContentsMargins(22, 20, 22, 20);
@@ -395,57 +368,19 @@ DataPage::DataPage(AppContext* contextValue, QWidget* parent) : PageBase(context
     QPushButton* reportButton = makeButton(QString::fromUtf8("Сформировать отчёт"), "ghost");
     reportBox->addWidget(reportButton);
 
-    grid->addWidget(saveCard, 0, 0);
-    grid->addWidget(loadCard, 0, 1);
-    grid->addWidget(reportCard, 0, 2);
+    grid->addWidget(reportCard, 0, 0);
+    grid->setColumnStretch(1, 1);
     root->addLayout(grid);
     QLabel* where = makeLabel(QString::fromUtf8("Папка с файлами: ") + folder, "mutedSmall");
     where->setWordWrap(true);
     root->addWidget(where);
     root->addStretch(1);
 
-    connect(saveButton, &QPushButton::clicked, this, &DataPage::onSave);
-    connect(loadButton, &QPushButton::clicked, this, &DataPage::onLoad);
     connect(reportButton, &QPushButton::clicked, this, &DataPage::onReport);
 }
 
 QString DataPage::title() const { return QString::fromUtf8("Данные и отчёты"); }
 void DataPage::refresh() {}
-
-void DataPage::onSave() {
-    if (!askConfirm(this, QString::fromUtf8("Сохранение состояния"),
-        QString::fromUtf8("Вы точно хотите сохранить состояние? Файл %1 будет перезаписан.").arg(STATE_FILE_NAME),
-        QString::fromUtf8("Да, сохранить"))) {
-        return;
-    }
-    try {
-        DataStorage(STATE_FILE_NAME).save(shop());
-        shop().log("SAVE", "State saved to " + std::string(STATE_FILE_NAME));
-        showInfo(this, QString::fromUtf8("Готово"), QString::fromUtf8("Состояние сохранено в файл %1.").arg(STATE_FILE_NAME));
-    }
-    catch (...) {
-        showError(this, shop());
-    }
-}
-
-void DataPage::onLoad() {
-    if (!askConfirm(this, QString::fromUtf8("Загрузка состояния"),
-        QString::fromUtf8("Текущие данные будут заменены данными из файла. Продолжить?"),
-        QString::fromUtf8("Загрузить"))) {
-        return;
-    }
-    try {
-        Barbershop loaded = DataStorage(STATE_FILE_NAME).load();
-        shop().replaceContent(std::move(loaded));
-        shop().log("LOAD", "State loaded from " + std::string(STATE_FILE_NAME));
-        showInfo(this, QString::fromUtf8("Готово"),
-            QString::fromUtf8("Состояние загружено. Выполните вход заново."));
-        emit reloginRequired();
-    }
-    catch (...) {
-        showError(this, shop());
-    }
-}
 
 void DataPage::onReport() {
     try {

@@ -5,6 +5,7 @@
 #include <QApplication>
 #include <QLocale>
 #include <QMessageBox>
+#include <QTimer>
 #include "AppContext.h"
 #include "LoginDialog.h"
 #include "MainWindow.h"
@@ -37,6 +38,9 @@ public:
 };
 
 namespace {
+    Barbershop* periodicShop = nullptr;
+    bool periodicEnabled = false;
+
     bool initializeState(Barbershop& shop, std::string& startNote) {
         std::error_code error;
         if (!std::filesystem::exists(STATE_FILE_NAME, error)) {
@@ -51,24 +55,36 @@ namespace {
         }
         catch (const BarbershopException&) {
             showError(nullptr, shop);
+            std::string brokenName = std::string(STATE_FILE_NAME) + ".broken";
+            std::filesystem::remove(brokenName, error);
+            std::filesystem::rename(STATE_FILE_NAME, brokenName, error);
             fillDemoData(shop);
             QMessageBox::information(nullptr, QString::fromUtf8("Запуск с демо-данными"),
                 QString::fromUtf8("Файл %1 не удалось прочитать, поэтому программа запущена с демо-данными.\n\n"
-                    "Автосохранение при выходе отключено, чтобы не затереть файл. "
-                    "Исправьте или удалите файл, либо сохраните данные вручную (администратор → «Данные и отчёты»).")
+                    "Повреждённый файл сохранён как %1.broken, дальше данные будут сохраняться автоматически в новый файл.")
                 .arg(STATE_FILE_NAME));
-            startNote = "The state file could not be loaded, demo data created, auto-save is off";
-            return false;
+            startNote = "The state file could not be loaded, it was renamed, demo data created";
+            return true;
         }
     }
 
-    void autoSaveState(const Barbershop& shop) {
+    void autoSaveState(const Barbershop& shop, const char* reason) {
         try {
             DataStorage(STATE_FILE_NAME).save(shop);
-            shop.log("AUTOSAVE", std::string("State saved to ") + STATE_FILE_NAME + " at exit");
+            shop.log("AUTOSAVE", std::string("State saved to ") + STATE_FILE_NAME + " (" + reason + ")");
         }
         catch (const BarbershopException&) {
             showError(nullptr, shop);
+        }
+    }
+
+    void periodicSave() {
+        if (!periodicEnabled || periodicShop == nullptr) return;
+        try {
+            DataStorage(STATE_FILE_NAME).save(*periodicShop);
+        }
+        catch (const BarbershopException&) {
+            periodicShop->log("ERROR", "Periodic auto-save failed");
         }
     }
 }
@@ -95,6 +111,13 @@ int main(int argc, char* argv[]) {
     shop.setJournal(LOG_FILE_NAME);
     shop.log("START", startNote);
 
+    periodicShop = &shop;
+    periodicEnabled = autoSaveEnabled;
+    QTimer saveTimer;
+    saveTimer.setInterval(30000);
+    QObject::connect(&saveTimer, &QTimer::timeout, &app, &periodicSave);
+    saveTimer.start();
+
     while (true) {
         LoginDialog login(shop);
         if (login.exec() != QDialog::Accepted) break;
@@ -103,10 +126,12 @@ int main(int argc, char* argv[]) {
         MainWindow window(&context);
         window.show();
         app.exec();
+        if (autoSaveEnabled) autoSaveState(shop, "logout");
         if (!window.logoutRequested()) break;
     }
 
-    if (autoSaveEnabled) autoSaveState(shop);
+    periodicEnabled = false;
+    if (autoSaveEnabled) autoSaveState(shop, "exit");
     shop.log("EXIT", "Program finished");
     return 0;
 }

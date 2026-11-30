@@ -162,6 +162,13 @@ Barbershop& Barbershop::operator+=(std::shared_ptr<Client> client) {
     if (!client) throw NullObjectException("Barbershop::operator+=", "client");
     if (isBlank(client->getName())) throw InvalidDataException("клиент", "у клиента нет имени или телефона");
     if (clients.contains(*client)) throw DuplicateObjectException("Клиент с телефоном", client->getPhone());
+    bool loginTaken = false;
+    for (const auto& other : clients) loginTaken = loginTaken || other->getLogin() == client->getLogin();
+    for (const auto& master : masters) loginTaken = loginTaken || master->getLogin() == client->getLogin();
+    for (const auto& administrator : administrators) {
+        loginTaken = loginTaken || administrator->getLogin() == client->getLogin();
+    }
+    if (loginTaken) throw DuplicateObjectException("Пользователь с логином", client->getLogin());
     clients.add(client);
     log("ADD", "Client '" + client->getName() + "'");
     return *this;
@@ -296,6 +303,19 @@ std::shared_ptr<Person> Barbershop::loginStaff(std::string_view login, std::stri
     }
     for (const auto& administrator : administrators) {
         if (administrator->getLogin() == login && administrator->checkPassword(password)) return administrator;
+    }
+    throw AuthenticationException();
+}
+
+std::shared_ptr<Person> Barbershop::loginUser(std::string_view identifier, std::string_view password) const {
+    for (const auto& master : masters) {
+        if (master->getLogin() == identifier && master->checkPassword(password)) return master;
+    }
+    for (const auto& administrator : administrators) {
+        if (administrator->getLogin() == identifier && administrator->checkPassword(password)) return administrator;
+    }
+    for (const auto& client : clients) {
+        if (client->getLogin() == identifier && client->checkPassword(password)) return client;
     }
     throw AuthenticationException();
 }

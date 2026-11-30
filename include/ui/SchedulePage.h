@@ -3,6 +3,7 @@
 #include "PageBase.h"
 
 class QCheckBox;
+class QGridLayout;
 class QDateEdit;
 class QFrame;
 class QLabel;
@@ -17,6 +18,8 @@ private:
     QDateEdit* dateEdit;
     QLabel* weekdayLabel;
     QCheckBox* cancelledCheck;
+    QPushButton* allMastersButton;
+    bool showAllMasters;
     ScheduleGrid* grid;
 
     QFrame* detailsCard;
@@ -39,6 +42,7 @@ private:
     QPushButton* cancelButton;
     QPushButton* rescheduleButton;
     QPushButton* payButton;
+    QGridLayout* buttonsGrid;
 
     int selectedId;
 
@@ -46,6 +50,7 @@ private:
     void updateDetails();
     void afterAction(bool changed);
     void buildDetails();
+    void arrangeButtons();
 
 private slots:
     void onPrevDay();
@@ -53,6 +58,7 @@ private slots:
     void onToday();
     void onDateChanged();
     void onShowCancelled();
+    void onToggleMasters();
     void onSelected(int appointmentId);
     void onEmptySlot(int masterId, int minuteOfDay);
     void onConfirm();

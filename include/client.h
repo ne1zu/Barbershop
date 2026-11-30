@@ -13,6 +13,8 @@ private:
     int noShowCount;
     int cancelCount;
     double totalSpent;
+    std::string login;
+    std::string passwordHash;
     std::vector<std::string> notes;
     static int counter;
 
@@ -27,6 +29,12 @@ public:
     int getCancelCount() const;
     double getTotalSpent() const;
     std::string getBanReason() const;
+    std::string getLogin() const;
+    void setLogin(std::string_view loginValue);
+    std::string getPasswordHash() const;
+    bool checkPassword(std::string_view password) const;
+    void setPassword(std::string_view password);
+    void setPasswordHash(const std::string& hash);
     const std::vector<std::string>& getNotes() const;
 
     bool isBanned() const;

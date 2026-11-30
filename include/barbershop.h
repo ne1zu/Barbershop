@@ -75,6 +75,7 @@ public:
 
     std::shared_ptr<Client> loginClient(std::string_view phone) const;
     std::shared_ptr<Person> loginStaff(std::string_view login, std::string_view password) const;
+    std::shared_ptr<Person> loginUser(std::string_view identifier, std::string_view password) const;
 
     bool isSlotFree(const Master& master, const Client* client, const DateTime& start, int duration) const;
 

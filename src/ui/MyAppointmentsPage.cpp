@@ -1,4 +1,5 @@
 #include "MyAppointmentsPage.h"
+#include <QComboBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -18,10 +19,20 @@ MyAppointmentsPage::MyAppointmentsPage(AppContext* contextValue, QWidget* parent
     hint->setWordWrap(true);
     root->addWidget(hint);
 
-    table = makeTable({ QString::fromUtf8("Дата"), QString::fromUtf8("Время"), QString::fromUtf8("Мастер"),
+    QHBoxLayout* sortRow = new QHBoxLayout;
+    sortRow->addWidget(makeLabel(QString::fromUtf8("Сортировка:"), "muted"));
+    sortCombo = new QComboBox;
+    sortCombo->setMinimumWidth(280);
+    addSortItems(sortCombo);
+    sortRow->addWidget(sortCombo);
+    sortRow->addStretch(1);
+    root->addLayout(sortRow);
+
+    table = makeTable({ QString::fromUtf8("Дата"), QString::fromUtf8("Время"), QString::fromUtf8("Создана"), QString::fromUtf8("Мастер"),
         QString::fromUtf8("Услуга"), QString::fromUtf8("Цена"), QString::fromUtf8("Статус") });
     root->addWidget(table, 1);
-    fixColumn(table, 5, 150);
+    fixColumn(table, 2, 150);
+    fixColumn(table, 6, 150);
 
     emptyLabel = makeLabel(QString::fromUtf8("У вас нет предстоящих записей. Перейдите в раздел «Записаться»."), "emptyState");
     emptyLabel->setAlignment(Qt::AlignCenter);
@@ -35,8 +46,13 @@ MyAppointmentsPage::MyAppointmentsPage(AppContext* contextValue, QWidget* parent
     buttons->addWidget(cancelButton);
     buttons->addStretch(1);
     root->addLayout(buttons);
+    actionHint = makeLabel(QString(), "mutedSmall");
+    actionHint->setWordWrap(true);
+    actionHint->setVisible(false);
+    root->addWidget(actionHint);
 
     connect(table, &QTableWidget::itemSelectionChanged, this, &MyAppointmentsPage::onSelectionChanged);
+    connect(sortCombo, &QComboBox::currentIndexChanged, this, &MyAppointmentsPage::refresh);
     connect(rescheduleButton, &QPushButton::clicked, this, &MyAppointmentsPage::onReschedule);
     connect(cancelButton, &QPushButton::clicked, this, &MyAppointmentsPage::onCancel);
 }
@@ -52,7 +68,7 @@ std::shared_ptr<Appointment> MyAppointmentsPage::selected() const {
 void MyAppointmentsPage::refresh() {
     table->setRowCount(0);
     std::shared_ptr<Client> me = ctx()->client();
-    for (const auto& appointment : sortedAppointments(shop())) {
+    for (const auto& appointment : sortedAppointments(shop(), sortCombo->currentData().toInt())) {
         if (appointment->getClient().get() != me.get() || !appointment->isActive()) continue;
         int row = table->rowCount();
         table->insertRow(row);
@@ -60,10 +76,11 @@ void MyAppointmentsPage::refresh() {
         first->setData(Qt::UserRole, appointment->getId());
         table->setItem(row, 0, first);
         table->setItem(row, 1, makeItem(timeRangeText(*appointment)));
-        table->setItem(row, 2, makeItem(qs(appointment->getMaster()->getName())));
-        table->setItem(row, 3, makeItem(qs(appointment->getService()->getName())));
-        table->setItem(row, 4, makeItem(money(appointment->getPrice())));
-        table->setCellWidget(row, 5, makeBadgeCell(statusText(appointment->getStatus()),
+        table->setItem(row, 2, makeItem(qs(appointment->getCreatedAt().toString())));
+        table->setItem(row, 3, makeItem(qs(appointment->getMaster()->getName())));
+        table->setItem(row, 4, makeItem(qs(appointment->getService()->getName())));
+        table->setItem(row, 5, makeItem(money(appointment->getPrice())));
+        table->setCellWidget(row, 6, makeBadgeCell(statusText(appointment->getStatus()),
             statusKind(appointment->getStatus())));
     }
     bool has = table->rowCount() > 0;
@@ -76,6 +93,10 @@ void MyAppointmentsPage::onSelectionChanged() {
     ActionState state = actions::stateFor(ctx(), selected());
     setActionEnabled(rescheduleButton, state.reschedule, state.rescheduleHint);
     setActionEnabled(cancelButton, state.cancel, state.cancelHint);
+    QString hint = state.cancel ? QString() : state.cancelHint;
+    if (hint.isEmpty() && !state.reschedule) hint = state.rescheduleHint;
+    actionHint->setText(hint);
+    actionHint->setVisible(selected() && !hint.isEmpty());
 }
 
 void MyAppointmentsPage::onReschedule() {

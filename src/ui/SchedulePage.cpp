@@ -12,7 +12,7 @@
 #include "UiUtils.h"
 
 SchedulePage::SchedulePage(AppContext* contextValue, QWidget* parent)
-    : PageBase(contextValue, parent), selectedId(-1) {
+    : PageBase(contextValue, parent), showAllMasters(false), selectedId(-1) {
     QVBoxLayout* root = new QVBoxLayout(this);
     root->setContentsMargins(28, 20, 28, 24);
     root->setSpacing(14);
@@ -42,15 +42,11 @@ SchedulePage::SchedulePage(AppContext* contextValue, QWidget* parent)
 
     QHBoxLayout* legend = new QHBoxLayout;
     legend->setSpacing(8);
-    legend->addWidget(makeLabel(QString::fromUtf8("Статусы:"), "muted"));
-    legend->addWidget(makeBadge(statusText(AppointmentStatus::Pending), "pending"));
-    legend->addWidget(makeBadge(statusText(AppointmentStatus::Confirmed), "confirmed"));
-    legend->addWidget(makeBadge(statusText(AppointmentStatus::Arrived), "arrived"));
-    legend->addWidget(makeBadge(statusText(AppointmentStatus::NoShow), "noshow"));
-    legend->addWidget(makeBadge(statusText(AppointmentStatus::Cancelled), "cancelled"));
-    legend->addSpacing(16);
     legend->addWidget(makeLabel(QString::fromUtf8("Двойной клик по свободному времени создаёт запись"), "mutedSmall"));
     legend->addStretch(1);
+    allMastersButton = makeButton(QString::fromUtf8("Показать всех мастеров"), "ghost");
+    allMastersButton->setVisible(ctx()->isMaster());
+    legend->addWidget(allMastersButton);
     root->addLayout(legend);
 
     QHBoxLayout* content = new QHBoxLayout;
@@ -66,9 +62,11 @@ SchedulePage::SchedulePage(AppContext* contextValue, QWidget* parent)
     connect(today, &QPushButton::clicked, this, &SchedulePage::onToday);
     connect(dateEdit, &QDateEdit::dateChanged, this, &SchedulePage::onDateChanged);
     connect(cancelledCheck, &QCheckBox::toggled, this, &SchedulePage::onShowCancelled);
+    connect(allMastersButton, &QPushButton::clicked, this, &SchedulePage::onToggleMasters);
     connect(grid, &ScheduleGrid::appointmentSelected, this, &SchedulePage::onSelected);
     connect(grid, &ScheduleGrid::emptySlotActivated, this, &SchedulePage::onEmptySlot);
 
+    if (ctx()->isMaster()) grid->setOnlyMaster(ctx()->master()->getId());
     grid->setDay(toDateTime(dateEdit->date()));
     weekdayLabel->setText(fullDayTitle(toDateTime(dateEdit->date())));
     updateDetails();
@@ -124,6 +122,7 @@ void SchedulePage::buildDetails() {
     box->addStretch(1);
 
     QGridLayout* buttons = new QGridLayout;
+    buttonsGrid = buttons;
     buttons->setSpacing(8);
     confirmButton = makeButton(QString::fromUtf8("Подтвердить"), "success");
     arrivedButton = makeButton(QString::fromUtf8("Пришёл"), "success");
@@ -138,7 +137,6 @@ void SchedulePage::buildDetails() {
     buttons->addWidget(rescheduleButton, 2, 0);
     buttons->addWidget(payButton, 2, 1);
     box->addLayout(buttons);
-    payButton->setVisible(ctx()->isAdmin());
     outer->addWidget(detailsBox, 1);
 
     connect(confirmButton, &QPushButton::clicked, this, &SchedulePage::onConfirm);
@@ -205,8 +203,20 @@ void SchedulePage::updateDetails() {
     setActionEnabled(noShowButton, state.noShow, state.noShowHint);
     setActionEnabled(cancelButton, state.cancel, state.cancelHint);
     setActionEnabled(rescheduleButton, state.reschedule, state.rescheduleHint);
-    setActionEnabled(payButton, state.pay, state.payHint);
+    setActionEnabled(payButton, state.pay && ctx()->isAdmin(), state.payHint);
+    arrangeButtons();
     grid->setSelectedAppointmentId(selectedId);
+}
+
+void SchedulePage::arrangeButtons() {
+    QPushButton* all[] = { confirmButton, arrivedButton, noShowButton, cancelButton, rescheduleButton, payButton };
+    for (QPushButton* button : all) buttonsGrid->removeWidget(button);
+    int position = 0;
+    for (QPushButton* button : all) {
+        if (!button->isVisibleTo(detailsBox)) continue;
+        buttonsGrid->addWidget(button, position / 2, position % 2);
+        ++position;
+    }
 }
 
 void SchedulePage::afterAction(bool changed) {
@@ -229,6 +239,15 @@ void SchedulePage::onDateChanged() {
 
 void SchedulePage::onShowCancelled() {
     grid->setShowCancelled(cancelledCheck->isChecked());
+}
+
+void SchedulePage::onToggleMasters() {
+    showAllMasters = !showAllMasters;
+    allMastersButton->setText(showAllMasters ? QString::fromUtf8("Только мои записи")
+        : QString::fromUtf8("Показать всех мастеров"));
+    grid->setOnlyMaster(showAllMasters ? -1 : ctx()->master()->getId());
+    selectedId = -1;
+    updateDetails();
 }
 
 void SchedulePage::onSelected(int appointmentId) {

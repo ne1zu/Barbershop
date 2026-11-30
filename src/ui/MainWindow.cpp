@@ -153,9 +153,7 @@ void MainWindow::buildPages() {
         addPage(new MasterSettingsPage(context), "clock");
         addPage(new PaymentsPage(context), "cash");
         addPage(new StatsPage(context), "chart");
-        DataPage* data = new DataPage(context);
-        addPage(data, "database");
-        connect(data, &DataPage::reloginRequired, this, &MainWindow::onLogout);
+        addPage(new DataPage(context), "database");
     }
     else {
         addPage(new MasterSettingsPage(context), "clock");

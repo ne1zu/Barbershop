@@ -13,6 +13,9 @@ private:
     QComboBox* modeCombo;
     QDateEdit* dateEdit;
     QComboBox* masterCombo;
+    QComboBox* sortCombo;
+    QPushButton* allMastersButton;
+    bool showAllMasters;
     QTableWidget* table;
     QPushButton* confirmButton;
     QPushButton* arrivedButton;
@@ -29,6 +32,7 @@ private:
 
 private slots:
     void onFilterChanged();
+    void onToggleMasters();
     void onSelectionChanged();
     void onConfirm();
     void onArrived();

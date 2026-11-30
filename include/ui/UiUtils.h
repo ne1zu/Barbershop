@@ -1,4 +1,5 @@
 #pragma once
+class QComboBox;
 #include <memory>
 #include <string>
 #include <vector>
@@ -50,6 +51,8 @@ std::shared_ptr<Service> findServiceById(const Barbershop& shop, int id);
 std::shared_ptr<Appointment> findAppointmentById(const Barbershop& shop, int id);
 
 std::vector<std::shared_ptr<Appointment>> sortedAppointments(const Barbershop& shop);
+std::vector<std::shared_ptr<Appointment>> sortedAppointments(const Barbershop& shop, int order);
+void addSortItems(QComboBox* combo);
 
 QLabel* makeLabel(const QString& text, const QString& objectName = QString());
 QLabel* makeBadge(const QString& text, const QString& kind);
@@ -63,6 +66,8 @@ QWidget* makeBarRow(const QString& label, double value, double maxValue, const Q
 QWidget* makeInfoRow(const QString& key, QLabel** valueLabel);
 
 QTableWidget* makeTable(const QStringList& headers);
+void useBadgeColumn(QTableWidget* table, int column);
+void setBadgeItem(QTableWidget* table, int row, int column, const QString& text, const QString& kind);
 QTableWidgetItem* makeItem(const QString& text, bool alignRight = false);
 void fitTableHeight(QTableWidget* table);
 void clearLayout(QLayout* layout);

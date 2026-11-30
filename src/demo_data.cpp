@@ -11,6 +11,14 @@ namespace {
         return day;
     }
 
+    void setDemoCreated(const std::shared_ptr<Appointment>& appointment) {
+        int seed = appointment->getId();
+        DateTime now = DateTime::now();
+        DateTime created = appointment->getStart().addMinutes(-(1440 * (1 + seed % 4) + (seed * 53) % 600));
+        if (created.toMinutes() > now.toMinutes() - 30) created = now.addMinutes(-(30 + (seed * 37) % 600));
+        appointment->setCreatedAt(created);
+    }
+
     void addPaidVisit(Barbershop& shop, const std::shared_ptr<Administrator>& administrator,
         const std::shared_ptr<Client>& client, const std::shared_ptr<Master>& master,
         const std::shared_ptr<Service>& service, int daysAgo) {
@@ -18,6 +26,7 @@ namespace {
         std::shared_ptr<Appointment> appointment =
             std::make_shared<Appointment>(client, master, service, day.withMinuteOfDay(11 * 60));
         shop += appointment;
+        setDemoCreated(appointment);
         shop.changeStatus(appointment, AppointmentStatus::Arrived, administrator);
         shop.pay(appointment, PaymentMethod::Cash, administrator);
     }
@@ -28,6 +37,7 @@ namespace {
         std::shared_ptr<Appointment> appointment =
             std::make_shared<Appointment>(client, master, service, day.withMinuteOfDay(hour * 60));
         shop += appointment;
+        setDemoCreated(appointment);
         return appointment;
     }
     class Rng {
@@ -48,6 +58,7 @@ namespace {
         try {
             std::shared_ptr<Appointment> appointment = std::make_shared<Appointment>(client, master, service, start);
             shop += appointment;
+            setDemoCreated(appointment);
             return appointment;
         }
         catch (const BarbershopException&) {
@@ -212,6 +223,10 @@ void fillDemoData(Barbershop& shop) {
     std::shared_ptr<Client> sergey = std::make_shared<Client>("Сергей Волков", "+375291110002");
     std::shared_ptr<Client> oleg = std::make_shared<Client>("Олег Смирнов", "+375291110003");
     std::shared_ptr<Client> pavel = std::make_shared<Client>("Павел Лебедев", "+375291110004");
+    dmitry->setLogin("dmitry");
+    sergey->setLogin("sergey");
+    oleg->setLogin("oleg");
+    pavel->setLogin("pavel");
     shop += dmitry;
     shop += sergey;
     shop += oleg;

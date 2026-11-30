@@ -1,6 +1,7 @@
 #pragma once
 #include "PageBase.h"
 
+class QComboBox;
 class QLabel;
 class QPushButton;
 class QTableWidget;
@@ -13,6 +14,8 @@ private:
     QLabel* emptyLabel;
     QPushButton* rescheduleButton;
     QPushButton* cancelButton;
+    QLabel* actionHint;
+    QComboBox* sortCombo;
 
     std::shared_ptr<Appointment> selected() const;
 

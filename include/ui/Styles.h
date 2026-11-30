@@ -38,7 +38,8 @@ inline QString general() {
 QWidget { color: @TEXT; font-family: "Segoe UI", "Inter", "Noto Sans", sans-serif; font-size: 13px; }
 QMainWindow, QDialog { background: @BG; }
 QLabel { background: transparent; }
-QToolTip { background: @CARD2; color: @TEXT; border: 1px solid @BORDER; padding: 6px 8px; }
+QToolTip { background: @CARD2; color: @TEXT; border: 1px solid @BORDER; padding: 8px 12px; }
+QPushButton::menu-indicator { image: none; width: 0px; }
 QScrollArea { background: transparent; border: none; }
 QMessageBox { background: @CARD; }
 QMessageBox QLabel { color: @TEXT; font-size: 13px; }
@@ -68,7 +69,10 @@ QInputDialog QLabel { color: @TEXT; }
 #emptyState { color: @MUTED; font-size: 14px; }
 #warnBanner { background: #2a2113; border: 1px solid #4a3b1c; border-radius: 10px; color: #e0b44c; padding: 10px 14px; }
 #dangerBanner { background: @DANGERBG; border: 1px solid #4a2428; border-radius: 10px; color: @DANGER; padding: 10px 14px; }
-#noteLine { background: @INPUT; border: 1px solid @BORDERSOFT; border-radius: 8px; padding: 8px 10px; }
+#banLine { background: @DANGERBG; border: 1px solid #4a2428; border-radius: 8px; color: @DANGER; padding: 8px 14px; font-size: 12px; }
+#ladderRow { color: @MUTED; padding: 2px 0; }
+#ladderActive { color: @ACCENT; font-weight: 700; padding: 2px 0; }
+#noteLine { background: @INPUT; border: 1px solid @BORDERSOFT; border-radius: 8px; padding: 10px 14px; }
 #scoreValue { font-size: 22px; font-weight: 700; color: @ACCENT; }
 #rankBubble { background: @CARD2; border: 1px solid @BORDER; border-radius: 16px; font-weight: 700; color: @ACCENT; }
 
@@ -86,7 +90,7 @@ QInputDialog QLabel { color: @TEXT; }
 
 inline QString buttons() {
     return QString::fromUtf8(R"QSS(
-QPushButton { background: @CARD2; border: 1px solid @BORDER; border-radius: 8px; padding: 8px 16px; font-weight: 600; }
+QPushButton { background: @CARD2; border: 1px solid @BORDER; border-radius: 8px; padding: 10px 20px; font-weight: 600; }
 QPushButton:hover { background: @HOVER; border: 1px solid #4a4338; }
 QPushButton:pressed { background: @BORDER; }
 QPushButton:disabled { color: @DISABLED; background: @CARD; border: 1px solid @BORDERSOFT; }
@@ -119,23 +123,13 @@ QPushButton#arrowButton { padding: 6px 0px; min-width: 34px; max-width: 34px; fo
 
 inline QString inputs() {
     return QString::fromUtf8(R"QSS(
-QLineEdit, QComboBox, QDateEdit, QTimeEdit, QDateTimeEdit, QSpinBox, QDoubleSpinBox, QTextEdit, QPlainTextEdit { background: @INPUT; border: 1px solid @BORDER; border-radius: 8px; padding: 8px 10px; selection-background-color: @ACCENT; selection-color: @ACCENTDARK; min-height: 18px; }
+QLineEdit, QComboBox, QDateEdit, QTimeEdit, QDateTimeEdit, QSpinBox, QDoubleSpinBox, QTextEdit, QPlainTextEdit { background: @INPUT; border: 1px solid @BORDER; border-radius: 8px; padding: 10px 14px; selection-background-color: @ACCENT; selection-color: @ACCENTDARK; min-height: 20px; }
 QLineEdit:focus, QComboBox:focus, QDateEdit:focus, QTimeEdit:focus, QDateTimeEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QTextEdit:focus { border: 1px solid @ACCENT; }
 QLineEdit:disabled, QComboBox:disabled, QDateEdit:disabled, QTimeEdit:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled { color: @DISABLED; background: @CARD; }
-
-QComboBox::drop-down, QDateEdit::drop-down, QDateTimeEdit::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 28px; border: none; }
-
-QComboBox::down-arrow {
-    image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDE2IDE2IiBmaWxsPSJub25lIiBzdHJva2U9IiM4ZThlOTciIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj4KICA8cG9seWxpbmUgcG9pbnRzPSI0IDYgOCAxMCAxMiA2Ii8+Cjwvc3ZnPg==");
-    width: 14px; height: 14px; margin-right: 8px;
-}
-QDateEdit::down-arrow, QDateTimeEdit::down-arrow {
-    image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM4ZThlOTciIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj4KICA8cmVjdCB4PSIzIiB5PSI0IiB3aWR0aD0iMTgiIGhlaWdodD0iMTgiIHJ4PSIyIiByeT0iMiIvPgogIDxsaW5lIHgxPSIxNiIgeTE9IjIiIHgyPSIxNiIgeTI9IjYiLz4KICA8bGluZSB4MT0iOCIgeTE9IjIiIHgyPSI4IiB5Mj0iNiIvPgogIDxsaW5lIHgxPSIzIiB5MT0iMTAiIHgyPSIyMSIgeTI9IjEwIi8+Cjwvc3ZnPg==");
-    width: 14px; height: 14px; margin-right: 8px;
-}
-
-QComboBox QAbstractItemView { background: @CARD2; border: 1px solid @BORDER; selection-background-color: @SELECT; selection-color: @ACCENT; outline: 0; padding: 4px; }
-QAbstractSpinBox::up-button, QAbstractSpinBox::down-button { width: 18px; border: none; background: transparent; }
+QComboBox::drop-down, QDateEdit::drop-down, QDateTimeEdit::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 32px; border: none; }
+QComboBox QAbstractItemView { background: @CARD2; border: 1px solid @BORDER; selection-background-color: @SELECT; selection-color: @ACCENT; outline: 0; padding: 6px; }
+QComboBox QAbstractItemView::item { padding: 8px 12px; min-height: 22px; }
+QAbstractSpinBox::up-button, QAbstractSpinBox::down-button { width: 22px; border: none; background: transparent; }
 
 QCalendarWidget QWidget { background: @CARD; color: @TEXT; }
 QCalendarWidget QAbstractItemView { background: @CARD; selection-background-color: @ACCENT; selection-color: @ACCENTDARK; outline: 0; }
@@ -148,7 +142,7 @@ QCheckBox { spacing: 8px; background: transparent; }
 QRadioButton { spacing: 8px; background: transparent; }
 
 QMenu { background: @CARD2; border: 1px solid @BORDER; padding: 6px; }
-QMenu::item { padding: 8px 18px; border-radius: 6px; }
+QMenu::item { padding: 10px 24px; border-radius: 6px; }
 QMenu::item:selected { background: @SELECT; color: @ACCENT; }
 )QSS");
 }
@@ -156,15 +150,17 @@ QMenu::item:selected { background: @SELECT; color: @ACCENT; }
 inline QString tablesAndLists() {
     return QString::fromUtf8(R"QSS(
 QTableWidget, QTableView { background: @CARD; alternate-background-color: #1d1d21; border: 1px solid @BORDERSOFT; border-radius: 12px; gridline-color: transparent; selection-background-color: @SELECT; selection-color: @TEXT; outline: 0; }
-QTableWidget::item { padding: 4px 10px; border-bottom: 1px solid @BORDERSOFT; }
+QTableWidget::item { padding: 6px 14px; border-bottom: 1px solid @BORDERSOFT; }
 QTableWidget::item:selected { background: @SELECT; color: @ACCENT; }
 QHeaderView { background: transparent; }
-QHeaderView::section { background: @CARD; color: @MUTED; border: none; border-bottom: 1px solid @BORDER; padding: 10px 10px; font-size: 11px; font-weight: 700; }
+QHeaderView::section { background: @CARD; color: @MUTED; border: none; border-bottom: 1px solid @BORDER; padding: 12px 14px; font-size: 11px; font-weight: 700; }
 QTableCornerButton::section { background: @CARD; border: none; }
 
 QListWidget { background: @CARD; border: 1px solid @BORDERSOFT; border-radius: 12px; padding: 6px; outline: 0; }
-QListWidget::item { padding: 10px 12px; border-radius: 8px; margin-bottom: 2px; }
+QListWidget::item { padding: 12px 16px; border-radius: 8px; margin-bottom: 2px; }
 QListWidget::item:hover { background: @HOVER; }
+#compactList { padding: 4px; font-size: 12px; }
+#compactList::item { padding: 6px 10px; margin-bottom: 1px; }
 QListWidget::item:selected { background: @SELECT; color: @ACCENT; }
 
 QScrollBar:vertical { background: transparent; width: 12px; margin: 2px; }
@@ -180,7 +176,7 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: t
 
 QTabWidget::pane { border: none; top: 0px; }
 QTabBar { background: transparent; }
-QTabBar::tab { background: transparent; color: @MUTED; padding: 11px 20px; border: none; border-bottom: 2px solid transparent; font-weight: 600; margin-right: 4px; }
+QTabBar::tab { background: transparent; color: @MUTED; padding: 12px 22px; border: none; border-bottom: 2px solid transparent; font-weight: 600; margin-right: 4px; }
 QTabBar::tab:hover { color: @TEXT; }
 QTabBar::tab:selected { color: @ACCENT; border-bottom: 2px solid @ACCENT; }
 
@@ -191,7 +187,7 @@ QProgressBar::chunk { background: @ACCENT; border-radius: 4px; }
 
 inline QString badges() {
     return QString::fromUtf8(R"QSS(
-QLabel#badge { border-radius: 10px; padding: 3px 11px; font-size: 11px; font-weight: 700; background: #2a2a2e; color: #b5b5bb; }
+QLabel#badge { border-radius: 10px; padding: 4px 14px; font-size: 11px; font-weight: 700; background: #2a2a2e; color: #b5b5bb; }
 QLabel#badge[kind="pending"] { background: #2e2716; color: #e0b44c; }
 QLabel#badge[kind="confirmed"] { background: #142a21; color: #46c28e; }
 QLabel#badge[kind="arrived"] { background: #13293a; color: #55b2e6; }

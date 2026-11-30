@@ -11,7 +11,7 @@
 #include "UiUtils.h"
 
 AppointmentsPage::AppointmentsPage(AppContext* contextValue, QWidget* parent)
-    : PageBase(contextValue, parent), loading(false) {
+    : PageBase(contextValue, parent), showAllMasters(false), loading(false) {
     QVBoxLayout* root = new QVBoxLayout(this);
     root->setContentsMargins(28, 20, 28, 24);
     root->setSpacing(14);
@@ -32,18 +32,29 @@ AppointmentsPage::AppointmentsPage(AppContext* contextValue, QWidget* parent)
     filters->addWidget(modeCombo);
     filters->addWidget(dateEdit);
     filters->addWidget(masterCombo);
+    sortCombo = new QComboBox;
+    sortCombo->setMinimumWidth(260);
+    addSortItems(sortCombo);
+    filters->addWidget(sortCombo);
     filters->addStretch(1);
+    allMastersButton = makeButton(QString::fromUtf8("Показать всех мастеров"), "ghost");
+    filters->addWidget(allMastersButton);
+    masterCombo->setVisible(!ctx()->isMaster());
+    allMastersButton->setVisible(ctx()->isMaster());
     root->addLayout(filters);
 
-    table = makeTable({ "№", QString::fromUtf8("Дата"), QString::fromUtf8("Время"), QString::fromUtf8("Клиент"),
+    table = makeTable({ "№", QString::fromUtf8("Дата"), QString::fromUtf8("Время"), QString::fromUtf8("Создана"), QString::fromUtf8("Клиент"),
         QString::fromUtf8("Мастер"), QString::fromUtf8("Услуга"), QString::fromUtf8("Цена"),
         QString::fromUtf8("Статус"), QString::fromUtf8("Оплата") });
     fixColumn(table, 0, 84);
     fixColumn(table, 1, 124);
     fixColumn(table, 2, 134);
-    fixColumn(table, 6, 118);
-    fixColumn(table, 7, 150);
-    fixColumn(table, 8, 130);
+    fixColumn(table, 3, 150);
+    fixColumn(table, 7, 118);
+    fixColumn(table, 8, 150);
+    fixColumn(table, 9, 130);
+    useBadgeColumn(table, 8);
+    useBadgeColumn(table, 9);
     root->addWidget(table, 1);
 
     QHBoxLayout* buttons = new QHBoxLayout;
@@ -63,13 +74,13 @@ AppointmentsPage::AppointmentsPage(AppContext* contextValue, QWidget* parent)
     buttons->addStretch(1);
     buttons->addWidget(payButton);
     buttons->addWidget(removeButton);
-    payButton->setVisible(ctx()->isAdmin());
-    removeButton->setVisible(ctx()->isAdmin());
     root->addLayout(buttons);
 
     connect(modeCombo, &QComboBox::currentIndexChanged, this, &AppointmentsPage::onFilterChanged);
     connect(dateEdit, &QDateEdit::dateChanged, this, &AppointmentsPage::onFilterChanged);
     connect(masterCombo, &QComboBox::currentIndexChanged, this, &AppointmentsPage::onFilterChanged);
+    connect(sortCombo, &QComboBox::currentIndexChanged, this, &AppointmentsPage::onFilterChanged);
+    connect(allMastersButton, &QPushButton::clicked, this, &AppointmentsPage::onToggleMasters);
     connect(table, &QTableWidget::itemSelectionChanged, this, &AppointmentsPage::onSelectionChanged);
     connect(confirmButton, &QPushButton::clicked, this, &AppointmentsPage::onConfirm);
     connect(arrivedButton, &QPushButton::clicked, this, &AppointmentsPage::onArrived);
@@ -101,6 +112,13 @@ void AppointmentsPage::refresh() {
     fillTable();
 }
 
+void AppointmentsPage::onToggleMasters() {
+    showAllMasters = !showAllMasters;
+    allMastersButton->setText(showAllMasters ? QString::fromUtf8("Только мои записи")
+        : QString::fromUtf8("Показать всех мастеров"));
+    fillTable();
+}
+
 void AppointmentsPage::onFilterChanged() {
     if (loading) return;
     dateEdit->setEnabled(modeCombo->currentData().toInt() == 2);
@@ -112,32 +130,40 @@ void AppointmentsPage::fillTable() {
     std::shared_ptr<Appointment> previous = selected();
     if (previous) keepId = previous->getId();
 
+    table->setUpdatesEnabled(false);
+    table->clearContents();
     table->setRowCount(0);
     int mode = modeCombo->currentData().toInt();
     int masterId = masterCombo->currentIndex() >= 0 ? masterCombo->currentData().toInt() : -1;
+    if (ctx()->isMaster()) masterId = showAllMasters ? -1 : ctx()->master()->getId();
     DateTime day = toDateTime(dateEdit->date());
     int restoreRow = -1;
-    for (const auto& appointment : sortedAppointments(shop())) {
+    std::vector<std::shared_ptr<Appointment>> shown;
+    for (const auto& appointment : sortedAppointments(shop(), sortCombo->currentData().toInt())) {
         if (mode == 0 && !appointment->isActive()) continue;
         if (mode == 2 && appointment->getStart().dayNumber() != day.dayNumber()) continue;
         if (masterId >= 0 && appointment->getMaster()->getId() != masterId) continue;
-        int row = table->rowCount();
-        table->insertRow(row);
+        shown.push_back(appointment);
+    }
+    table->setRowCount(static_cast<int>(shown.size()));
+    for (int row = 0; row < static_cast<int>(shown.size()); ++row) {
+        const std::shared_ptr<Appointment>& appointment = shown[row];
         QTableWidgetItem* number = makeItem(QString::number(appointment->getId()));
         number->setData(Qt::UserRole, appointment->getId());
         table->setItem(row, 0, number);
         table->setItem(row, 1, makeItem(formatDay(appointment->getStart())));
         table->setItem(row, 2, makeItem(timeRangeText(*appointment)));
-        table->setItem(row, 3, makeItem(qs(appointment->getClient()->getName())));
-        table->setItem(row, 4, makeItem(qs(appointment->getMaster()->getName())));
-        table->setItem(row, 5, makeItem(qs(appointment->getService()->getName())));
-        table->setItem(row, 6, makeItem(money(appointment->getPrice())));
-        table->setCellWidget(row, 7, makeBadgeCell(statusText(appointment->getStatus()),
-            statusKind(appointment->getStatus())));
-        if (appointment->isPaid()) table->setCellWidget(row, 8, makeBadgeCell(QString::fromUtf8("Оплачено"), "paid"));
-        else table->setItem(row, 8, makeItem("—"));
+        table->setItem(row, 3, makeItem(qs(appointment->getCreatedAt().toString())));
+        table->setItem(row, 4, makeItem(qs(appointment->getClient()->getName())));
+        table->setItem(row, 5, makeItem(qs(appointment->getMaster()->getName())));
+        table->setItem(row, 6, makeItem(qs(appointment->getService()->getName())));
+        table->setItem(row, 7, makeItem(money(appointment->getPrice())));
+        setBadgeItem(table, row, 8, statusText(appointment->getStatus()), statusKind(appointment->getStatus()));
+        if (appointment->isPaid()) setBadgeItem(table, row, 9, QString::fromUtf8("Оплачено"), "paid");
+        else table->setItem(row, 9, makeItem("—"));
         if (appointment->getId() == keepId) restoreRow = row;
     }
+    table->setUpdatesEnabled(true);
     if (restoreRow >= 0) table->selectRow(restoreRow);
     onSelectionChanged();
 }
@@ -149,8 +175,8 @@ void AppointmentsPage::onSelectionChanged() {
     setActionEnabled(noShowButton, state.noShow, state.noShowHint);
     setActionEnabled(rescheduleButton, state.reschedule, state.rescheduleHint);
     setActionEnabled(cancelButton, state.cancel, state.cancelHint);
-    setActionEnabled(payButton, state.pay, state.payHint);
-    removeButton->setEnabled(state.remove);
+    setActionEnabled(payButton, state.pay && ctx()->isAdmin(), state.payHint);
+    setActionEnabled(removeButton, state.remove && ctx()->isAdmin(), QString());
 }
 
 void AppointmentsPage::afterAction(bool changed) {

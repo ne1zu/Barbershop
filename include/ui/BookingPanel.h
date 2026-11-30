@@ -51,6 +51,7 @@ private:
     QVBoxLayout* resultsLayout;
     QButtonGroup* optionGroup;
     std::vector<SlotOption> options;
+    int primaryCount;
 
     Barbershop& shop() const;
     std::shared_ptr<Client> currentClient() const;
@@ -63,6 +64,7 @@ private:
     void populateManualServices();
     void populateSmartServices();
     void populateSmartMasters();
+    void syncSmartWithManual();
     void updateSlots();
     void clearSlots();
     void showOptions();
@@ -77,6 +79,7 @@ private slots:
     void onServiceChanged();
     void onDateChanged();
     void onSlotChosen(int index);
+    void onTabChanged(int index);
     void onBook();
     void onSmartServiceChanged();
     void onFind();

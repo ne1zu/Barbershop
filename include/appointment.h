@@ -22,6 +22,7 @@ private:
     double price;
     int duration;
     DateTime start;
+    DateTime createdAt;
     AppointmentStatus status;
     bool firstVisit;
     bool paid;
@@ -38,7 +39,7 @@ public:
         std::shared_ptr<Service> serviceValue, const DateTime& startValue);
     Appointment(int idValue, std::shared_ptr<Client> clientValue, std::shared_ptr<Master> masterValue,
         std::shared_ptr<Service> serviceValue, double priceValue, int durationValue, const DateTime& startValue,
-        AppointmentStatus statusValue, bool firstVisitValue, bool paidValue);
+        AppointmentStatus statusValue, bool firstVisitValue, bool paidValue, const DateTime& createdValue);
 
     int getId() const;
     std::shared_ptr<Client> getClient() const;
@@ -48,6 +49,8 @@ public:
     int getDuration() const;
     DateTime getStart() const;
     DateTime getEnd() const;
+    DateTime getCreatedAt() const;
+    void setCreatedAt(const DateTime& createdValue);
     AppointmentStatus getStatus() const;
     std::string getTimeRange() const;
 

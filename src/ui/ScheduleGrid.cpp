@@ -30,7 +30,7 @@ namespace {
 }
 
 ScheduleGrid::ScheduleGrid(Barbershop& shopValue, QWidget* parent)
-    : QWidget(parent), shop(shopValue), day(DateTime::now()), showCancelled(false), selectedId(-1),
+    : QWidget(parent), shop(shopValue), day(DateTime::now()), showCancelled(false), onlyMasterId(-1), selectedId(-1),
     startMinute(10 * 60), endMinute(20 * 60), columnWidthValue(MIN_COLUMN_WIDTH) {
     setMinimumHeight(360);
     setMouseTracking(false);
@@ -104,6 +104,12 @@ void ScheduleGrid::setShowCancelled(bool value) {
     update();
 }
 
+void ScheduleGrid::setOnlyMaster(int masterId) {
+    if (onlyMasterId == masterId) return;
+    onlyMasterId = masterId;
+    reload();
+}
+
 int ScheduleGrid::selectedAppointmentId() const { return selectedId; }
 
 void ScheduleGrid::setSelectedAppointmentId(int id) {
@@ -116,6 +122,7 @@ void ScheduleGrid::rebuild() {
     int first = 24 * 60;
     int last = 0;
     for (const auto& master : shop.getMasters()) {
+        if (onlyMasterId >= 0 && master->getId() != onlyMasterId) continue;
         masterIds.push_back(master->getId());
         first = std::min(first, master->getWorkStart());
         last = std::max(last, master->getWorkEnd());
@@ -126,6 +133,7 @@ void ScheduleGrid::rebuild() {
     }
     for (const auto& appointment : shop.getAppointments()) {
         if (appointment->getStart().dayNumber() != day.dayNumber()) continue;
+        if (onlyMasterId >= 0 && appointment->getMaster()->getId() != onlyMasterId) continue;
         first = std::min(first, appointment->getStart().minuteOfDay());
         last = std::max(last, std::min(24 * 60, appointment->getStart().minuteOfDay() + appointment->getDuration()));
     }
@@ -207,7 +215,7 @@ void ScheduleGrid::wheelEvent(QWheelEvent* event) {
 }
 
 void ScheduleGrid::mousePressEvent(QMouseEvent* event) {
-    if (event->button() != Qt::LeftButton) return;
+    if (!(event->button() & Qt::LeftButton)) return;
     int screenX = static_cast<int>(event->position().x());
     int x = screenX + hbar->value();
     int y = static_cast<int>(event->position().y());
@@ -226,7 +234,7 @@ void ScheduleGrid::mousePressEvent(QMouseEvent* event) {
 }
 
 void ScheduleGrid::mouseDoubleClickEvent(QMouseEvent* event) {
-    if (event->button() != Qt::LeftButton) return;
+    if (!(event->button() & Qt::LeftButton)) return;
     int screenX = static_cast<int>(event->position().x());
     int x = screenX + hbar->value();
     int y = static_cast<int>(event->position().y());

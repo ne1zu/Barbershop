@@ -13,6 +13,8 @@ private:
     Barbershop& shop;
     QLineEdit* nameEdit;
     QLineEdit* phoneEdit;
+    QLineEdit* loginEdit;
+    QLineEdit* passwordEdit;
     std::shared_ptr<Client> created;
 
 public:

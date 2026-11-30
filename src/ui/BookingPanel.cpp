@@ -22,7 +22,7 @@
 
 BookingPanel::BookingPanel(AppContext* contextValue, bool staffModeValue, QWidget* parent)
     : QWidget(parent), context(contextValue), staffMode(staffModeValue), updating(false), desiredMinute(-1),
-    selectedSlot(-1) {
+    selectedSlot(-1), primaryCount(0) {
     QVBoxLayout* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     QScrollArea* scroll = new QScrollArea;
@@ -72,6 +72,7 @@ BookingPanel::BookingPanel(AppContext* contextValue, bool staffModeValue, QWidge
     connect(slotGroup, &QButtonGroup::idClicked, this, &BookingPanel::onSlotChosen);
     connect(smartService, &QComboBox::currentIndexChanged, this, &BookingPanel::onSmartServiceChanged);
     connect(optionGroup, &QButtonGroup::idClicked, this, &BookingPanel::onOptionChosen);
+    connect(tabs, &QTabWidget::currentChanged, this, &BookingPanel::onTabChanged);
 
     refresh();
 }
@@ -290,6 +291,22 @@ void BookingPanel::populateSmartMasters() {
     if (context->isMaster() && smartMaster->count() > 1) smartMaster->setCurrentIndex(1);
 }
 
+void BookingPanel::syncSmartWithManual() {
+    std::shared_ptr<Master> manual = currentMaster();
+    std::shared_ptr<Service> manualService = currentService();
+    updating = true;
+    if (manualService) selectComboById(smartService, manualService->getId());
+    populateSmartMasters();
+    if (manual && !context->isMaster()) selectComboById(smartMaster, manual->getId());
+    updating = false;
+}
+
+void BookingPanel::onTabChanged(int index) {
+    if (index != 1) return;
+    syncSmartWithManual();
+    clearOptions();
+}
+
 void BookingPanel::refresh() {
     updating = true;
     populateClients();
@@ -479,6 +496,7 @@ void BookingPanel::clearOptions() {
     for (QAbstractButton* button : old) optionGroup->removeButton(button);
     clearLayout(resultsLayout);
     options.clear();
+    primaryCount = 0;
 }
 
 void BookingPanel::onFind() {
@@ -496,6 +514,18 @@ void BookingPanel::onFind() {
         request.days = daysSpin->value();
         request.preferredMinute = hourSpin->value() < 0 ? -1 : hourSpin->value() * 60;
         options = suggestSlots(shop(), request);
+        primaryCount = static_cast<int>(options.size());
+        if (request.master && !context->isMaster()) {
+            SlotRequest others = request;
+            others.master = nullptr;
+            const int extraLimit = 3;
+            int added = 0;
+            for (const SlotOption& option : suggestSlots(shop(), others)) {
+                if (option.master->getId() == request.master->getId()) continue;
+                options.push_back(option);
+                if (++added >= extraLimit) break;
+            }
+        }
         showOptions();
     }
     catch (...) {
@@ -516,9 +546,23 @@ void BookingPanel::showOptions() {
         resultsLayout->addWidget(none);
         return;
     }
-    resultsLayout->addWidget(makeLabel(QString::fromUtf8("Лучшие варианты"), "sectionTitle"));
+    bool onlyChosen = primaryCount < static_cast<int>(options.size()) || primaryCount == 0;
+    if (primaryCount == 0) {
+        QLabel* none = makeLabel(QString::fromUtf8(
+            "У выбранного мастера свободного времени не найдено. Ниже варианты у других мастеров."), "dangerBanner");
+        none->setWordWrap(true);
+        resultsLayout->addWidget(none);
+    }
+    else {
+        resultsLayout->addWidget(makeLabel(onlyChosen
+            ? QString::fromUtf8("Лучшие варианты у выбранного мастера")
+            : QString::fromUtf8("Лучшие варианты"), "sectionTitle"));
+    }
 
-    for (int i = 0; i < static_cast<int>(options.size()) && i < SUGGESTION_LIMIT; ++i) {
+    for (int i = 0; i < static_cast<int>(options.size()); ++i) {
+        if (i == primaryCount && primaryCount > 0) {
+            resultsLayout->addWidget(makeLabel(QString::fromUtf8("Также можно записаться к другим мастерам"), "sectionTitle"));
+        }
         const SlotOption& option = options[i];
         QFrame* card = new QFrame;
         card->setObjectName("optionCard");

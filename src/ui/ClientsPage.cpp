@@ -1,4 +1,5 @@
 #include "ClientsPage.h"
+#include <set>
 #include <QAction>
 #include <QComboBox>
 #include <QFrame>
@@ -31,6 +32,7 @@ ClientsPage::ClientsPage(AppContext* contextValue, QWidget* parent)
     searchEdit->setClearButtonEnabled(true);
     left->addWidget(searchEdit);
     filterCombo = new QComboBox;
+    if (ctx()->isMaster()) filterCombo->addItem(QString::fromUtf8("Мои клиенты"), 3);
     filterCombo->addItem(QString::fromUtf8("Все клиенты"), 0);
     filterCombo->addItem(QString::fromUtf8("Только активные"), 1);
     filterCombo->addItem(QString::fromUtf8("Только заблокированные"), 2);
@@ -192,7 +194,14 @@ void ClientsPage::fillList() {
     int restore = -1;
     int mode = filterCombo->currentData().toInt();
     int total = shop().getClients().getCount();
+    std::set<int> myClientIds;
+    if (mode == 3 && ctx()->isMaster()) {
+        for (const auto& appointment : shop().getAppointments()) {
+            if (appointment->getMaster().get() == ctx()->master().get()) myClientIds.insert(appointment->getClient()->getId());
+        }
+    }
     for (const auto& client : shop().getClients()) {
+        if (mode == 3 && myClientIds.count(client->getId()) == 0) continue;
         if (mode == 1 && client->isBanned()) continue;
         if (mode == 2 && !client->isBanned()) continue;
         QString name = qs(client->getName());

@@ -13,23 +13,23 @@ class LoginDialog : public QDialog {
 private:
     Barbershop& shop;
     QTabWidget* tabs;
-    QLineEdit* clientPhone;
+    QLineEdit* loginEdit;
+    QLineEdit* passwordEdit;
+    QLineEdit* registerLogin;
     QLineEdit* registerName;
     QLineEdit* registerPhone;
-    QLineEdit* staffLogin;
-    QLineEdit* staffPassword;
+    QLineEdit* registerPassword;
+    QLineEdit* registerRepeat;
     std::shared_ptr<Person> person;
 
-    QWidget* buildClientTab();
+    QWidget* buildLoginTab();
     QWidget* buildRegisterTab();
-    QWidget* buildStaffTab();
     QWidget* buildDemoCard();
 
 private slots:
-    void onClientLogin();
-    void onRegister();
-    void onStaffLogin();
+    void onLogin();
     void onDemo();
+    void onRegister();
 
 public:
     explicit LoginDialog(Barbershop& shopValue, QWidget* parent = nullptr);

@@ -1,12 +1,15 @@
 #include "UiUtils.h"
 #include <algorithm>
 #include <QBoxLayout>
+#include <QComboBox>
 #include <QFontMetrics>
 #include <QFrame>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLayout>
 #include <QPainter>
+#include <QStyledItemDelegate>
+#include <QApplication>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QStyle>
@@ -155,6 +158,29 @@ std::vector<std::shared_ptr<Appointment>> sortedAppointments(const Barbershop& s
     return result;
 }
 
+std::vector<std::shared_ptr<Appointment>> sortedAppointments(const Barbershop& shop, int order) {
+    std::vector<std::shared_ptr<Appointment>> result = sortedAppointments(shop);
+    if (order == 1) std::reverse(result.begin(), result.end());
+    else if (order == 2 || order == 3) {
+        std::stable_sort(result.begin(), result.end(),
+            [order](const std::shared_ptr<Appointment>& first, const std::shared_ptr<Appointment>& second) {
+                if (first->getCreatedAt().toMinutes() != second->getCreatedAt().toMinutes()) {
+                    return order == 2 ? first->getCreatedAt().toMinutes() > second->getCreatedAt().toMinutes()
+                        : first->getCreatedAt().toMinutes() < second->getCreatedAt().toMinutes();
+                }
+                return order == 2 ? first->getId() > second->getId() : first->getId() < second->getId();
+            });
+    }
+    return result;
+}
+
+void addSortItems(QComboBox* combo) {
+    combo->addItem(QString::fromUtf8("Сначала недавно созданные"), 2);
+    combo->addItem(QString::fromUtf8("Сначала давно созданные"), 3);
+    combo->addItem(QString::fromUtf8("Сначала ближайшие по дате и времени"), 0);
+    combo->addItem(QString::fromUtf8("Сначала поздние по дате и времени"), 1);
+}
+
 QLabel* makeLabel(const QString& text, const QString& objectName) {
     QLabel* label = new QLabel(text);
     if (!objectName.isEmpty()) label->setObjectName(objectName);
@@ -291,6 +317,66 @@ QTableWidget* makeTable(const QStringList& headers) {
     return table;
 }
 
+namespace {
+    const int BADGE_KIND_ROLE = Qt::UserRole + 1;
+
+    void badgeColors(const QString& kind, QColor& background, QColor& foreground) {
+        background = QColor("#2a2a2e");
+        foreground = QColor("#b5b5bb");
+        if (kind == "pending") { background = QColor("#2e2716"); foreground = QColor("#e0b44c"); }
+        else if (kind == "confirmed") { background = QColor("#142a21"); foreground = QColor("#46c28e"); }
+        else if (kind == "arrived") { background = QColor("#13293a"); foreground = QColor("#55b2e6"); }
+        else if (kind == "noshow") { background = QColor("#3a1a1d"); foreground = QColor("#ef6b70"); }
+        else if (kind == "cancelled") { background = QColor("#26262a"); foreground = QColor("#85858d"); }
+        else if (kind == "paid") { background = QColor("#33281a"); foreground = QColor("#e6c9a2"); }
+    }
+
+    class BadgeDelegate : public QStyledItemDelegate {
+    public:
+        explicit BadgeDelegate(QObject* parent) : QStyledItemDelegate(parent) {}
+
+        void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+            QStyleOptionViewItem plain(option);
+            initStyleOption(&plain, index);
+            const QString text = plain.text;
+            plain.text.clear();
+            const QWidget* widget = option.widget;
+            QStyle* style = widget != nullptr ? widget->style() : QApplication::style();
+            style->drawControl(QStyle::CE_ItemViewItem, &plain, painter, widget);
+            if (text.isEmpty()) return;
+
+            QColor background;
+            QColor foreground;
+            badgeColors(index.data(BADGE_KIND_ROLE).toString(), background, foreground);
+            QFont font = option.font;
+            font.setBold(true);
+            font.setPixelSize(11);
+            const int width = QFontMetrics(font).horizontalAdvance(text) + 28;
+            const int height = 22;
+            QRect rect(option.rect.left() + 8, option.rect.center().y() - height / 2, width, height);
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing, true);
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(background);
+            painter->drawRoundedRect(rect, 11, 11);
+            painter->setFont(font);
+            painter->setPen(foreground);
+            painter->drawText(rect, Qt::AlignCenter, text);
+            painter->restore();
+        }
+    };
+}
+
+void useBadgeColumn(QTableWidget* table, int column) {
+    table->setItemDelegateForColumn(column, new BadgeDelegate(table));
+}
+
+void setBadgeItem(QTableWidget* table, int row, int column, const QString& text, const QString& kind) {
+    QTableWidgetItem* item = makeItem(text);
+    item->setData(BADGE_KIND_ROLE, kind);
+    table->setItem(row, column, item);
+}
+
 QTableWidgetItem* makeItem(const QString& text, bool alignRight) {
     QTableWidgetItem* item = new QTableWidgetItem(text);
     item->setTextAlignment((alignRight ? Qt::AlignRight : Qt::AlignLeft) | Qt::AlignVCenter);
@@ -402,6 +488,7 @@ QIcon makeIcon(const QString& name) {
 
 void setActionEnabled(QPushButton* button, bool enabled, const QString& hint) {
     button->setEnabled(enabled);
+    button->setVisible(enabled);
     button->setToolTip(enabled ? QString() : hint);
 }
 

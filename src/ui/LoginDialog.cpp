@@ -8,6 +8,7 @@
 #include <QTabWidget>
 #include <QVBoxLayout>
 #include "AppContext.h"
+#include "config.h"
 #include "UiUtils.h"
 #include "exceptions/exceptions.h"
 
@@ -20,14 +21,6 @@ namespace {
         layout->addWidget(makeLabel(title.toUpper(), "fieldLabel"));
         layout->addWidget(edit);
         return box;
-    }
-
-    QPushButton* demoButton(const QString& text, int tab, const QString& login, const QString& password) {
-        QPushButton* button = makeButton(text, "ghost");
-        button->setProperty("demoTab", tab);
-        button->setProperty("demoLogin", login);
-        button->setProperty("demoPassword", password);
-        return button;
     }
 }
 
@@ -69,35 +62,39 @@ LoginDialog::LoginDialog(Barbershop& shopValue, QWidget* parent) : QDialog(paren
     rightLayout->setContentsMargins(40, 36, 40, 28);
     rightLayout->setSpacing(12);
     rightLayout->addWidget(makeLabel(QString::fromUtf8("Добро пожаловать"), "loginTitle"));
-    rightLayout->addWidget(makeLabel(QString::fromUtf8("Войдите как клиент или сотрудник барбершопа."), "muted"));
+    rightLayout->addWidget(makeLabel(QString::fromUtf8("Введите логин и пароль: система сама определит вашу роль."), "muted"));
 
     tabs = new QTabWidget;
-    tabs->addTab(buildClientTab(), QString::fromUtf8("Клиент"));
+    tabs->addTab(buildLoginTab(), QString::fromUtf8("Вход"));
     tabs->addTab(buildRegisterTab(), QString::fromUtf8("Регистрация"));
-    tabs->addTab(buildStaffTab(), QString::fromUtf8("Персонал"));
     rightLayout->addWidget(tabs);
     rightLayout->addStretch(1);
-    rightLayout->addWidget(buildDemoCard());
     root->addWidget(right, 1);
 }
 
 std::shared_ptr<Person> LoginDialog::result() const { return person; }
 
-QWidget* LoginDialog::buildClientTab() {
+QWidget* LoginDialog::buildLoginTab() {
     QWidget* page = new QWidget;
     QVBoxLayout* layout = new QVBoxLayout(page);
     layout->setContentsMargins(0, 20, 0, 0);
     layout->setSpacing(14);
-    clientPhone = new QLineEdit;
-    clientPhone->setPlaceholderText("+375291234567");
-    layout->addWidget(labeled(QString::fromUtf8("Телефон"), clientPhone));
+    loginEdit = new QLineEdit;
+    loginEdit->setPlaceholderText(QString::fromUtf8("Ваш логин"));
+    passwordEdit = new QLineEdit;
+    passwordEdit->setEchoMode(QLineEdit::Password);
+    passwordEdit->setPlaceholderText(QString::fromUtf8("Пароль"));
+    layout->addWidget(labeled(QString::fromUtf8("Логин"), loginEdit));
+    layout->addWidget(labeled(QString::fromUtf8("Пароль"), passwordEdit));
     QPushButton* button = makeButton(QString::fromUtf8("Войти"), "primary");
-    button->setProperty("kind", "primary");
+    button->setAutoDefault(false);
     button->setMinimumHeight(44);
     layout->addWidget(button);
+    layout->addWidget(buildDemoCard());
     layout->addStretch(1);
-    connect(button, &QPushButton::clicked, this, &LoginDialog::onClientLogin);
-    connect(clientPhone, &QLineEdit::returnPressed, this, &LoginDialog::onClientLogin);
+    connect(button, &QPushButton::clicked, this, &LoginDialog::onLogin);
+    connect(loginEdit, &QLineEdit::returnPressed, passwordEdit, static_cast<void (QWidget::*)()>(&QWidget::setFocus));
+    connect(passwordEdit, &QLineEdit::returnPressed, this, &LoginDialog::onLogin);
     return page;
 }
 
@@ -106,102 +103,95 @@ QWidget* LoginDialog::buildRegisterTab() {
     QVBoxLayout* layout = new QVBoxLayout(page);
     layout->setContentsMargins(0, 20, 0, 0);
     layout->setSpacing(14);
+    registerLogin = new QLineEdit;
+    registerLogin->setPlaceholderText(QString::fromUtf8("Латинские буквы, цифры или «_», 3–20 символов"));
     registerName = new QLineEdit;
     registerName->setPlaceholderText(QString::fromUtf8("Имя и фамилия"));
     registerPhone = new QLineEdit;
     registerPhone->setPlaceholderText("+375291234567");
+    registerPassword = new QLineEdit;
+    registerPassword->setEchoMode(QLineEdit::Password);
+    registerPassword->setPlaceholderText(QString::fromUtf8("Не короче %1 символов").arg(MIN_PASSWORD_LENGTH));
+    registerRepeat = new QLineEdit;
+    registerRepeat->setEchoMode(QLineEdit::Password);
+    registerRepeat->setPlaceholderText(QString::fromUtf8("Повторите пароль"));
+    layout->addWidget(labeled(QString::fromUtf8("Логин"), registerLogin));
     layout->addWidget(labeled(QString::fromUtf8("Имя"), registerName));
     layout->addWidget(labeled(QString::fromUtf8("Телефон"), registerPhone));
+    layout->addWidget(labeled(QString::fromUtf8("Пароль"), registerPassword));
+    layout->addWidget(labeled(QString::fromUtf8("Повтор пароля"), registerRepeat));
     QPushButton* button = makeButton(QString::fromUtf8("Зарегистрироваться"), "primary");
+    button->setAutoDefault(false);
     button->setMinimumHeight(44);
     layout->addWidget(button);
     layout->addStretch(1);
     connect(button, &QPushButton::clicked, this, &LoginDialog::onRegister);
-    connect(registerPhone, &QLineEdit::returnPressed, this, &LoginDialog::onRegister);
-    return page;
-}
-
-QWidget* LoginDialog::buildStaffTab() {
-    QWidget* page = new QWidget;
-    QVBoxLayout* layout = new QVBoxLayout(page);
-    layout->setContentsMargins(0, 20, 0, 0);
-    layout->setSpacing(14);
-    staffLogin = new QLineEdit;
-    staffLogin->setPlaceholderText(QString::fromUtf8("Логин"));
-    staffPassword = new QLineEdit;
-    staffPassword->setEchoMode(QLineEdit::Password);
-    staffPassword->setPlaceholderText(QString::fromUtf8("Пароль"));
-    layout->addWidget(labeled(QString::fromUtf8("Логин"), staffLogin));
-    layout->addWidget(labeled(QString::fromUtf8("Пароль"), staffPassword));
-    QPushButton* button = makeButton(QString::fromUtf8("Войти"), "primary");
-    button->setMinimumHeight(44);
-    layout->addWidget(button);
-    layout->addStretch(1);
-    connect(button, &QPushButton::clicked, this, &LoginDialog::onStaffLogin);
-    connect(staffPassword, &QLineEdit::returnPressed, this, &LoginDialog::onStaffLogin);
+    connect(registerRepeat, &QLineEdit::returnPressed, this, &LoginDialog::onRegister);
     return page;
 }
 
 QWidget* LoginDialog::buildDemoCard() {
-    QFrame* card = makeCard();
+    struct DemoUser {
+        const char* title;
+        const char* login;
+        const char* password;
+    };
+    static const DemoUser users[] = {
+        { "Админ Ольга", "admin", "admin123" },
+        { "Мастер Алексей", "alex", "alex123" },
+        { "Мастер Иван", "ivan", "ivan123" },
+        { "Мастер Максим", "max", "max12345" },
+        { "Мастер Артём", "artem", "artem123" },
+        { "Мастер Денис", "denis", "denis123" },
+        { "Мастер Никита", "nikita", "nikita123" },
+        { "Мастер Роман", "roman", "roman123" },
+        { "Мастер Кирилл", "kirill", "kirill123" },
+        { "Клиент Дмитрий", "dmitry", DEFAULT_CLIENT_PASSWORD },
+        { "Клиент Олег", "oleg", DEFAULT_CLIENT_PASSWORD },
+        { "Клиент Павел", "pavel", DEFAULT_CLIENT_PASSWORD }
+    };
+    QFrame* card = new QFrame;
+    card->setObjectName("card");
     QVBoxLayout* layout = new QVBoxLayout(card);
-    layout->setContentsMargins(18, 14, 18, 14);
-    layout->setSpacing(8);
-    layout->addWidget(makeLabel(QString::fromUtf8("ДЕМО-ДАННЫЕ ДЛЯ БЫСТРОГО ВХОДА"), "statTitle"));
-    QLabel* hint = makeLabel(QString::fromUtf8(
-        "Нажмите на кнопку — вход выполнится сразу. Пароль мастера: логин + 123 "
-        "(alex123, ivan123, max12345 …). Клиенты: +375291110001 (с историей), …0003 (заблокирован), …0004 (новый)."),
-        "mutedSmall");
+    layout->setContentsMargins(16, 14, 16, 16);
+    layout->setSpacing(10);
+    layout->addWidget(makeLabel(QString::fromUtf8("ДЕМО-ДАННЫЕ ДЛЯ БЫСТРОГО ВХОДА"), "mutedSmall"));
+    QLabel* hint = makeLabel(QString::fromUtf8("Нажмите на кнопку — вход выполнится сразу. "
+        "Пароль мастера: логин + 123 (alex123, ivan123, max12345 ...), администратора: admin123, клиентов: %1.")
+        .arg(DEFAULT_CLIENT_PASSWORD), "mutedSmall");
     hint->setWordWrap(true);
     layout->addWidget(hint);
-
-    struct DemoEntry { const char* title; int tab; const char* login; const char* password; };
-    const DemoEntry entries[] = {
-        { "Админ Ольга", 2, "admin", "admin123" },
-        { "Мастер Алексей", 2, "alex", "alex123" },
-        { "Мастер Иван", 2, "ivan", "ivan123" },
-        { "Мастер Максим", 2, "max", "max12345" },
-        { "Мастер Артём", 2, "artem", "artem123" },
-        { "Мастер Денис", 2, "denis", "denis123" },
-        { "Мастер Никита", 2, "nikita", "nikita123" },
-        { "Мастер Роман", 2, "roman", "roman123" },
-        { "Мастер Кирилл", 2, "kirill", "kirill123" },
-        { "Клиент Дмитрий", 0, "+375291110001", "" },
-        { "Клиент Олег", 0, "+375291110003", "" },
-        { "Клиент Павел", 0, "+375291110004", "" }
-    };
-    const int entryCount = 12;
-    QGridLayout* buttons = new QGridLayout;
-    buttons->setSpacing(8);
-    for (int i = 0; i < entryCount; ++i) {
-        QPushButton* button = demoButton(QString::fromUtf8(entries[i].title), entries[i].tab,
-            entries[i].login, entries[i].password);
-        buttons->addWidget(button, i / 4, i % 4);
+    QGridLayout* grid = new QGridLayout;
+    grid->setSpacing(8);
+    int position = 0;
+    for (const DemoUser& user : users) {
+        QPushButton* button = makeButton(QString::fromUtf8(user.title), "ghost");
+        button->setAutoDefault(false);
+        button->setProperty("login", QString::fromUtf8(user.login));
+        button->setProperty("password", QString::fromUtf8(user.password));
         connect(button, &QPushButton::clicked, this, &LoginDialog::onDemo);
+        grid->addWidget(button, position / 4, position % 4);
+        ++position;
     }
-    layout->addLayout(buttons);
+    layout->addLayout(grid);
     return card;
 }
 
 void LoginDialog::onDemo() {
-    QPushButton* button = qobject_cast<QPushButton*>(sender());
-    if (button == nullptr) return;
-    int tab = button->property("demoTab").toInt();
-    tabs->setCurrentIndex(tab);
-    if (tab == 0) {
-        clientPhone->setText(button->property("demoLogin").toString());
-        onClientLogin();
+    QObject* source = sender();
+    if (source == nullptr) return;
+    try {
+        person = shop.loginUser(ss(source->property("login").toString()), ss(source->property("password").toString()));
+        accept();
     }
-    else {
-        staffLogin->setText(button->property("demoLogin").toString());
-        staffPassword->setText(button->property("demoPassword").toString());
-        onStaffLogin();
+    catch (...) {
+        showError(this, shop);
     }
 }
 
-void LoginDialog::onClientLogin() {
+void LoginDialog::onLogin() {
     try {
-        person = shop.loginClient(ss(clientPhone->text().trimmed()));
+        person = shop.loginUser(ss(loginEdit->text().trimmed()), ss(passwordEdit->text()));
         accept();
     }
     catch (...) {
@@ -211,21 +201,15 @@ void LoginDialog::onClientLogin() {
 
 void LoginDialog::onRegister() {
     try {
+        if (registerPassword->text() != registerRepeat->text()) {
+            throw InvalidDataException("пароль", "пароли не совпадают");
+        }
         std::shared_ptr<Client> client = std::make_shared<Client>(ss(registerName->text().trimmed()),
             ss(registerPhone->text().trimmed()));
+        client->setLogin(ss(registerLogin->text().trimmed()));
+        client->setPassword(ss(registerPassword->text()));
         shop += client;
         person = client;
-        accept();
-    }
-    catch (...) {
-        showError(this, shop);
-    }
-}
-
-void LoginDialog::onStaffLogin() {
-    try {
-        std::shared_ptr<Person> staff = shop.loginStaff(ss(staffLogin->text().trimmed()), ss(staffPassword->text()));
-        person = staff;
         accept();
     }
     catch (...) {

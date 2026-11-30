@@ -73,8 +73,6 @@ class DataPage : public PageBase {
     Q_OBJECT
 
 private slots:
-    void onSave();
-    void onLoad();
     void onReport();
 
 public:
@@ -82,6 +80,4 @@ public:
     void refresh() override;
     QString title() const override;
 
-signals:
-    void reloginRequired();
 };

@@ -60,6 +60,13 @@ ClientDialog::ClientDialog(Barbershop& shopValue, QWidget* parent)
     phoneEdit->setPlaceholderText("+375291234567");
     form->addRow(fieldLabel(QString::fromUtf8("Имя")), nameEdit);
     form->addRow(fieldLabel(QString::fromUtf8("Телефон")), phoneEdit);
+    loginEdit = new QLineEdit;
+    loginEdit->setPlaceholderText(QString::fromUtf8("Необязательно (по умолчанию: clientN)"));
+    form->addRow(fieldLabel(QString::fromUtf8("Логин")), loginEdit);
+    passwordEdit = new QLineEdit;
+    passwordEdit->setEchoMode(QLineEdit::Password);
+    passwordEdit->setPlaceholderText(QString::fromUtf8("Необязательно (по умолчанию: %1)").arg(DEFAULT_CLIENT_PASSWORD));
+    form->addRow(fieldLabel(QString::fromUtf8("Пароль")), passwordEdit);
 }
 
 std::shared_ptr<Client> ClientDialog::result() const { return created; }
@@ -68,6 +75,8 @@ void ClientDialog::accept() {
     try {
         std::shared_ptr<Client> client = std::make_shared<Client>(ss(nameEdit->text().trimmed()),
             ss(phoneEdit->text().trimmed()));
+        if (!loginEdit->text().trimmed().isEmpty()) client->setLogin(ss(loginEdit->text().trimmed()));
+        if (!passwordEdit->text().isEmpty()) client->setPassword(ss(passwordEdit->text()));
         shop += client;
         created = client;
         QDialog::accept();

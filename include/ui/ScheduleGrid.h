@@ -21,6 +21,7 @@ private:
     Barbershop& shop;
     DateTime day;
     bool showCancelled;
+    int onlyMasterId;
     int selectedId;
     int startMinute;
     int endMinute;
@@ -64,6 +65,7 @@ public:
     void setDay(const DateTime& value);
     void reload();
     void setShowCancelled(bool value);
+    void setOnlyMaster(int masterId);
     int selectedAppointmentId() const;
     void setSelectedAppointmentId(int id);
 

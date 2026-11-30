@@ -42,7 +42,8 @@ std::string statusToString(AppointmentStatus status) {
 Appointment::Appointment(std::shared_ptr<Client> clientValue, std::shared_ptr<Master> masterValue,
     std::shared_ptr<Service> serviceValue, const DateTime& startValue)
     : id(0), client(clientValue), master(masterValue), service(serviceValue), price(0.0), duration(0),
-    start(startValue), status(AppointmentStatus::Pending), firstVisit(false), paid(false) {
+    start(startValue), createdAt(DateTime::now()), status(AppointmentStatus::Pending), firstVisit(false),
+    paid(false) {
     if (!client) throw NullObjectException("Appointment", "client");
     if (!master) throw NullObjectException("Appointment", "master");
     if (!service) throw NullObjectException("Appointment", "service");
@@ -53,9 +54,10 @@ Appointment::Appointment(std::shared_ptr<Client> clientValue, std::shared_ptr<Ma
 
 Appointment::Appointment(int idValue, std::shared_ptr<Client> clientValue, std::shared_ptr<Master> masterValue,
     std::shared_ptr<Service> serviceValue, double priceValue, int durationValue, const DateTime& startValue,
-    AppointmentStatus statusValue, bool firstVisitValue, bool paidValue)
+    AppointmentStatus statusValue, bool firstVisitValue, bool paidValue, const DateTime& createdValue)
     : id(idValue), client(clientValue), master(masterValue), service(serviceValue), price(priceValue),
-    duration(durationValue), start(startValue), status(statusValue), firstVisit(firstVisitValue),
+    duration(durationValue), start(startValue), createdAt(createdValue), status(statusValue),
+    firstVisit(firstVisitValue),
     paid(paidValue) {
     if (!client) throw NullObjectException("Appointment", "client");
     if (!master) throw NullObjectException("Appointment", "master");
@@ -83,6 +85,10 @@ std::shared_ptr<Service> Appointment::getService() const { return service; }
 double Appointment::getPrice() const { return price; }
 int Appointment::getDuration() const { return duration; }
 DateTime Appointment::getStart() const { return start; }
+DateTime Appointment::getCreatedAt() const { return createdAt; }
+
+void Appointment::setCreatedAt(const DateTime& createdValue) { createdAt = createdValue; }
+
 DateTime Appointment::getEnd() const { return start.addMinutes(duration); }
 AppointmentStatus Appointment::getStatus() const { return status; }
 
