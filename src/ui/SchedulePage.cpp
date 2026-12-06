@@ -210,7 +210,9 @@ void SchedulePage::updateDetails() {
 
 void SchedulePage::arrangeButtons() {
     QPushButton* all[] = { confirmButton, arrivedButton, noShowButton, cancelButton, rescheduleButton, payButton };
-    for (QPushButton* button : all) buttonsGrid->removeWidget(button);
+    for (QPushButton* button : all) {
+        buttonsGrid->removeWidget(button);
+    }
     int position = 0;
     for (QPushButton* button : all) {
         if (!button->isVisibleTo(detailsBox)) continue;

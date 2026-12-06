@@ -364,9 +364,13 @@ void ScheduleGrid::paintBody(QPainter& painter) {
     }
 
     painter.setPen(QColor("#2c2c32"));
-    for (int i = 0; i <= columns; ++i) painter.drawLine(columnX(i), 0, columnX(i), bodyHeight);
+    for (int i = 0; i <= columns; ++i) {
+        painter.drawLine(columnX(i), 0, columnX(i), bodyHeight);
+    }
 
-    for (const Block& block : blocks) paintBlock(painter, block);
+    for (const Block& block : blocks) {
+        paintBlock(painter, block);
+    }
 
     DateTime now = DateTime::now();
     if (day.dayNumber() == now.dayNumber() && now.minuteOfDay() >= startMinute && now.minuteOfDay() <= endMinute) {

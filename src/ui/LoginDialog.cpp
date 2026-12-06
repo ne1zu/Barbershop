@@ -72,7 +72,7 @@ LoginDialog::LoginDialog(Barbershop& shopValue, QWidget* parent) : QDialog(paren
     root->addWidget(right, 1);
 }
 
-std::shared_ptr<Person> LoginDialog::result() const { return person; }
+std::shared_ptr<Person> LoginDialog::loggedInPerson() const { return person; }
 
 QWidget* LoginDialog::buildLoginTab() {
     QWidget* page = new QWidget;

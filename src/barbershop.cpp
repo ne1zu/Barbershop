@@ -309,13 +309,16 @@ std::shared_ptr<Person> Barbershop::loginStaff(std::string_view login, std::stri
 
 std::shared_ptr<Person> Barbershop::loginUser(std::string_view identifier, std::string_view password) const {
     for (const auto& master : masters) {
-        if (master->getLogin() == identifier && master->checkPassword(password)) return master;
+        if (master->getLogin() != identifier || !master->checkPassword(password)) continue;
+        return master;
     }
     for (const auto& administrator : administrators) {
-        if (administrator->getLogin() == identifier && administrator->checkPassword(password)) return administrator;
+        if (administrator->getLogin() != identifier || !administrator->checkPassword(password)) continue;
+        return administrator;
     }
     for (const auto& client : clients) {
-        if (client->getLogin() == identifier && client->checkPassword(password)) return client;
+        if (client->getLogin() != identifier || !client->checkPassword(password)) continue;
+        return client;
     }
     throw AuthenticationException();
 }

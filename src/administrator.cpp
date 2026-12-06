@@ -17,7 +17,7 @@ Administrator::Administrator(int idValue, std::string_view nameValue, std::strin
     std::string_view loginValue, std::string_view hash, std::string_view positionValue)
     : Person(idValue, "", "") {
     if (idValue <= 0) throw InvalidDataException("номер администратора", "должно быть положительным");
-    if (!isDigits(hash)) throw InvalidDataException("хеш пароля", "повреждён");
+    if (hash.size() != PASSWORD_HASH_LENGTH) throw InvalidDataException("хеш пароля", "повреждён");
     setName(nameValue);
     setPhone(phoneValue);
     setLogin(loginValue);

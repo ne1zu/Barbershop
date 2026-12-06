@@ -69,7 +69,7 @@ ClientDialog::ClientDialog(Barbershop& shopValue, QWidget* parent)
     form->addRow(fieldLabel(QString::fromUtf8("Пароль")), passwordEdit);
 }
 
-std::shared_ptr<Client> ClientDialog::result() const { return created; }
+std::shared_ptr<Client> ClientDialog::createdClient() const { return created; }
 
 void ClientDialog::accept() {
     try {

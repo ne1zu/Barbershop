@@ -358,7 +358,7 @@ void BookingPanel::onClientChanged() {
 void BookingPanel::onNewClient() {
     ClientDialog dialog(shop(), this);
     if (dialog.exec() != QDialog::Accepted) return;
-    std::shared_ptr<Client> client = dialog.result();
+    std::shared_ptr<Client> client = dialog.createdClient();
     populateClients();
     if (client) selectComboById(clientCombo, client->getId());
 }

@@ -38,23 +38,6 @@ bool isValidLogin(std::string_view login) {
     return true;
 }
 
-std::string hashPassword(std::string_view password) {
-    unsigned long long hash = 14695981039346656037ULL;
-    for (char symbol : password) {
-        hash ^= static_cast<unsigned char>(symbol);
-        hash *= 1099511628211ULL;
-    }
-    return std::to_string(hash);
-}
-
-std::string makePasswordHash(std::string_view password) {
-    if (static_cast<int>(password.size()) < MIN_PASSWORD_LENGTH) {
-        throw InvalidDataException("пароль", "не короче " + std::to_string(MIN_PASSWORD_LENGTH)
-            + " символов");
-    }
-    return hashPassword(password);
-}
-
 double roundMoney(double value) {
     return std::round(value * 100.0) / 100.0;
 }
@@ -69,4 +52,11 @@ std::string formatMinutes(int minutes) {
     std::ostringstream out;
     out << std::setfill('0') << std::setw(2) << minutes / 60 << ":" << std::setw(2) << minutes % 60;
     return out.str();
+}
+
+std::string makePasswordHash(std::string_view password) {
+    if (static_cast<int>(password.size()) < MIN_PASSWORD_LENGTH) {
+        throw InvalidDataException("пароль", "не короче " + std::to_string(MIN_PASSWORD_LENGTH) + " символов");
+    }
+    return hashPassword(password);
 }

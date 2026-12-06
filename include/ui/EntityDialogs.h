@@ -19,7 +19,7 @@ private:
 
 public:
     ClientDialog(Barbershop& shopValue, QWidget* parent);
-    std::shared_ptr<Client> result() const;
+    std::shared_ptr<Client> createdClient() const;
     void accept() override;
 };
 

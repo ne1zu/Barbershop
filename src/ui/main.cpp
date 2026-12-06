@@ -122,7 +122,7 @@ int main(int argc, char* argv[]) {
         LoginDialog login(shop);
         if (login.exec() != QDialog::Accepted) break;
 
-        AppContext context(shop, login.result());
+        AppContext context(shop, login.loggedInPerson());
         MainWindow window(&context);
         window.show();
         app.exec();

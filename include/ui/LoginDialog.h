@@ -33,5 +33,5 @@ private slots:
 
 public:
     explicit LoginDialog(Barbershop& shopValue, QWidget* parent = nullptr);
-    std::shared_ptr<Person> result() const;
+    std::shared_ptr<Person> loggedInPerson() const;
 };

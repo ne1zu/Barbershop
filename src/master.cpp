@@ -23,7 +23,7 @@ Master::Master(int idValue, std::string_view nameValue, std::string_view phoneVa
     : Person(idValue, "", ""), experience(0), rating(0.0), workStart(DEFAULT_WORK_START),
     workEnd(DEFAULT_WORK_END), dayOff(DEFAULT_DAY_OFF) {
     if (idValue <= 0) throw InvalidDataException("номер мастера", "должно быть положительным");
-    if (!isDigits(hash)) throw InvalidDataException("хеш пароля", "повреждён");
+    if (hash.size() != PASSWORD_HASH_LENGTH) throw InvalidDataException("хеш пароля", "повреждён");
     setName(nameValue);
     setPhone(phoneValue);
     setLogin(loginValue);

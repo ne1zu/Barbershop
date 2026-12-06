@@ -60,7 +60,7 @@ void Client::setPassword(std::string_view password) {
 }
 
 void Client::setPasswordHash(const std::string& hash) {
-    if (hash.empty() || !isDigits(hash)) throw InvalidDataException("пароль клиента", "повреждённое значение");
+    if (hash.size() != PASSWORD_HASH_LENGTH) throw InvalidDataException("пароль клиента", "повреждённое значение");
     passwordHash = hash;
 }
 

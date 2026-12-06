@@ -269,22 +269,7 @@ void ClientsPage::showDetails() {
     for (int i = static_cast<int>(notes.size()) - 1; i >= 0; --i) notesList->addItem(qs(notes[i]));
     fillLoyalty(*client);
 
-    history->setRowCount(0);
-    std::vector<std::shared_ptr<Appointment>> all = sortedAppointments(shop());
-    for (int i = static_cast<int>(all.size()) - 1; i >= 0; --i) {
-        const std::shared_ptr<Appointment>& appointment = all[i];
-        if (appointment->getClient().get() != client.get()) continue;
-        int row = history->rowCount();
-        history->insertRow(row);
-        history->setItem(row, 0, makeItem(formatDay(appointment->getStart())));
-        history->setItem(row, 1, makeItem(timeRangeText(*appointment)));
-        history->setItem(row, 2, makeItem(qs(appointment->getMaster()->getName())));
-        history->setItem(row, 3, makeItem(qs(appointment->getService()->getName())));
-        history->setItem(row, 4, makeItem(money(appointment->getPrice())));
-        history->setCellWidget(row, 5, makeBadgeCell(statusText(appointment->getStatus()),
-            statusKind(appointment->getStatus())));
-    }
-    fitTableHeight(history);
+    fillClientHistory(history, shop(), client);
 }
 
 void ClientsPage::fillLoyalty(const Client& client) {
@@ -333,7 +318,7 @@ void ClientsPage::onNewClient() {
     if (dialog.exec() != QDialog::Accepted) return;
     searchEdit->clear();
     fillList();
-    std::shared_ptr<Client> created = dialog.result();
+    std::shared_ptr<Client> created = dialog.createdClient();
     for (int i = 0; created && i < list->count(); ++i) {
         if (list->item(i)->data(Qt::UserRole).toInt() == created->getId()) list->setCurrentRow(i);
     }

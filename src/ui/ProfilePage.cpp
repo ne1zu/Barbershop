@@ -128,20 +128,5 @@ void ProfilePage::refresh() {
         progress->setValue(visits * 100 / next);
     }
 
-    history->setRowCount(0);
-    std::vector<std::shared_ptr<Appointment>> list = sortedAppointments(shop());
-    for (int i = static_cast<int>(list.size()) - 1; i >= 0; --i) {
-        const std::shared_ptr<Appointment>& appointment = list[i];
-        if (appointment->getClient().get() != me.get()) continue;
-        int row = history->rowCount();
-        history->insertRow(row);
-        history->setItem(row, 0, makeItem(formatDay(appointment->getStart())));
-        history->setItem(row, 1, makeItem(timeRangeText(*appointment)));
-        history->setItem(row, 2, makeItem(qs(appointment->getMaster()->getName())));
-        history->setItem(row, 3, makeItem(qs(appointment->getService()->getName())));
-        history->setItem(row, 4, makeItem(money(appointment->getPrice())));
-        history->setCellWidget(row, 5, makeBadgeCell(statusText(appointment->getStatus()),
-            statusKind(appointment->getStatus())));
-    }
-    fitTableHeight(history);
+    fillClientHistory(history, shop(), me);
 }

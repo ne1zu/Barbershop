@@ -101,7 +101,9 @@ void AppointmentsPage::refresh() {
     int keep = masterCombo->currentIndex() >= 0 ? masterCombo->currentData().toInt() : -1;
     masterCombo->clear();
     masterCombo->addItem(QString::fromUtf8("Все мастера"), -1);
-    for (const auto& master : shop().getMasters()) masterCombo->addItem(qs(master->getName()), master->getId());
+    for (const auto& master : shop().getMasters()) {
+        masterCombo->addItem(qs(master->getName()), master->getId());
+    }
     for (int i = 0; i < masterCombo->count(); ++i) {
         if (masterCombo->itemData(i).toInt() == keep) masterCombo->setCurrentIndex(i);
     }
@@ -156,8 +158,12 @@ void AppointmentsPage::fillTable() {
         table->setItem(row, 6, makeItem(qs(appointment->getService()->getName())));
         table->setItem(row, 7, makeItem(money(appointment->getPrice())));
         setBadgeItem(table, row, 8, statusText(appointment->getStatus()), statusKind(appointment->getStatus()));
-        if (appointment->isPaid()) setBadgeItem(table, row, 9, QString::fromUtf8("Оплачено"), "paid");
-        else table->setItem(row, 9, makeItem("—"));
+        if (appointment->isPaid()) {
+            setBadgeItem(table, row, 9, QString::fromUtf8("Оплачено"), "paid");
+        }
+        else {
+            table->setItem(row, 9, makeItem("—"));
+        }
         if (appointment->getId() == keepId) restoreRow = row;
     }
     table->setUpdatesEnabled(true);

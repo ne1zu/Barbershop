@@ -53,6 +53,7 @@ std::shared_ptr<Appointment> findAppointmentById(const Barbershop& shop, int id)
 std::vector<std::shared_ptr<Appointment>> sortedAppointments(const Barbershop& shop);
 std::vector<std::shared_ptr<Appointment>> sortedAppointments(const Barbershop& shop, int order);
 void addSortItems(QComboBox* combo);
+void fillClientHistory(QTableWidget* table, const Barbershop& shop, const std::shared_ptr<Client>& client);
 
 QLabel* makeLabel(const QString& text, const QString& objectName = QString());
 QLabel* makeBadge(const QString& text, const QString& kind);

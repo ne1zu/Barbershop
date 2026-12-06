@@ -174,6 +174,25 @@ std::vector<std::shared_ptr<Appointment>> sortedAppointments(const Barbershop& s
     return result;
 }
 
+void fillClientHistory(QTableWidget* table, const Barbershop& shop, const std::shared_ptr<Client>& client) {
+    table->setRowCount(0);
+    const std::vector<std::shared_ptr<Appointment>> all = sortedAppointments(shop);
+    for (int i = static_cast<int>(all.size()) - 1; i >= 0; --i) {
+        const std::shared_ptr<Appointment>& appointment = all[i];
+        if (appointment->getClient().get() != client.get()) continue;
+        int row = table->rowCount();
+        table->insertRow(row);
+        table->setItem(row, 0, makeItem(formatDay(appointment->getStart())));
+        table->setItem(row, 1, makeItem(timeRangeText(*appointment)));
+        table->setItem(row, 2, makeItem(qs(appointment->getMaster()->getName())));
+        table->setItem(row, 3, makeItem(qs(appointment->getService()->getName())));
+        table->setItem(row, 4, makeItem(money(appointment->getPrice())));
+        table->setCellWidget(row, 5, makeBadgeCell(statusText(appointment->getStatus()),
+            statusKind(appointment->getStatus())));
+    }
+    fitTableHeight(table);
+}
+
 void addSortItems(QComboBox* combo) {
     combo->addItem(QString::fromUtf8("Сначала недавно созданные"), 2);
     combo->addItem(QString::fromUtf8("Сначала давно созданные"), 3);

@@ -348,7 +348,7 @@ namespace {
             double spent = parseDouble(f[8], ctx, "spent");
             shared_ptr<Client> client = make_shared<Client>(id, f[1], f[2], banned, f[4], visits, noShows,
                 cancels, spent);
-            if (f[9].empty() || !isDigits(f[9])) {
+            if (f[9].size() != PASSWORD_HASH_LENGTH) {
                 throw FileFormatException(ctx.lineNumber, "поле «password» повреждено");
             }
             client->setPasswordHash(f[9]);
