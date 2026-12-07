@@ -8,7 +8,7 @@ int Client::counter = 1;
 
 Client::Client()
     : Person(0, "", ""), banned(false), visitsCount(0), noShowCount(0), cancelCount(0), totalSpent(0.0),
-    passwordHash(hashPassword(DEFAULT_CLIENT_PASSWORD)) {
+    passwordHash(hashPassword(DEFAULT_CLIENT_CODE)) {
 }
 
 Client::Client(std::string_view nameValue, std::string_view phoneValue)
@@ -18,7 +18,7 @@ Client::Client(std::string_view nameValue, std::string_view phoneValue)
 Client::Client(int idValue, std::string_view nameValue, std::string_view phoneValue, bool bannedValue,
     std::string_view reason, int visits, int noShows, int cancels, double spent)
     : Person(idValue, "", ""), banned(false), visitsCount(0), noShowCount(0), cancelCount(0), totalSpent(0.0),
-    passwordHash(hashPassword(DEFAULT_CLIENT_PASSWORD)) {
+    passwordHash(hashPassword(DEFAULT_CLIENT_CODE)) {
     if (idValue <= 0) throw InvalidDataException("номер клиента", "должно быть положительным");
     setName(nameValue);
     setPhone(phoneValue);
@@ -106,7 +106,7 @@ void Client::registerVisit(double amount) {
 void Client::registerNoShow() { noShowCount++; }
 void Client::registerCancel() { cancelCount++; }
 
-bool Client::operator==(const Client& other) const { return phone == other.phone; }
+bool Client::operator==(const Client& other) const { return getPhone() == other.getPhone(); }
 bool Client::operator<(const Client& other) const { return visitsCount < other.visitsCount; }
 bool Client::operator>(const Client& other) const { return visitsCount > other.visitsCount; }
 
@@ -142,7 +142,7 @@ std::istream& operator>>(std::istream& is, Client& client) {
 
 void printClientCard(std::ostream& os, const Client& client, bool staffView) {
     os << "--- Client card ---\n";
-    os << "Name: " << client.name << " | Phone: " << client.phone << "\n";
+    os << "Name: " << client.getName() << " | Phone: " << client.getPhone() << "\n";
     if (!client.banned) {
         os << "Status: Active\n";
     }

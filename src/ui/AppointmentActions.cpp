@@ -52,82 +52,115 @@ namespace {
 
 namespace actions {
 
-ActionState stateFor(const AppContext* ctx, const std::shared_ptr<Appointment>& appointment) {
-    ActionState state;
-    if (!appointment) return state;
+namespace {
+    struct Situation {
+        AppointmentStatus status;
+        long long minutesToStart;
+        QString finished;
+    };
 
-    bool mine = true;
-    if (ctx->isMaster()) mine = appointment->getMaster().get() == ctx->master().get();
-    if (ctx->isClient()) mine = appointment->getClient().get() == ctx->client().get();
-    if (!mine) return state;
-
-    const AppointmentStatus status = appointment->getStatus();
-    const long long minutesToStart = appointment->getStart().toMinutes() - DateTime::now().toMinutes();
-    const QString startText = formatClock(appointment->getStart().minuteOfDay());
-    const QString finished = QString::fromUtf8("Запись уже завершена (статус «%1»).").arg(statusText(status));
-
-    if (ctx->isClient() && minutesToStart < CANCEL_LIMIT_HOURS * 60 && appointment->isActive()) {
-        state.cancelHint = QString::fromUtf8("Клиент может отменить запись не позже чем за %1 ч до начала. "
-            "Позвоните в барбершоп.").arg(CANCEL_LIMIT_HOURS);
-        state.rescheduleHint = QString::fromUtf8("Клиент может перенести запись не позже чем за %1 ч до начала. "
-            "Позвоните в барбершоп.").arg(CANCEL_LIMIT_HOURS);
-    }
-    else if (!appointment->isActive()) {
-        state.cancelHint = finished;
-        state.rescheduleHint = finished;
-    }
-    else {
-        state.cancel = appointment->canTransitionTo(AppointmentStatus::Cancelled);
-        state.reschedule = !appointment->isPaid();
-        if (!state.cancel) state.cancelHint = finished;
-        if (!state.reschedule) state.rescheduleHint = QString::fromUtf8("Оплаченную запись перенести нельзя.");
+    void applyOwnerRules(ActionState& state, const AppContext* ctx, const Appointment& appointment,
+        const Situation& situation) {
+        if (ctx->isClient() && situation.minutesToStart < CANCEL_LIMIT_HOURS * 60 && appointment.isActive()) {
+            state.cancelHint = QString::fromUtf8("Клиент может отменить запись не позже чем за %1 ч до начала. "
+                "Позвоните в барбершоп.").arg(CANCEL_LIMIT_HOURS);
+            state.rescheduleHint = QString::fromUtf8("Клиент может перенести запись не позже чем за %1 ч до начала. "
+                "Позвоните в барбершоп.").arg(CANCEL_LIMIT_HOURS);
+        }
+        else if (!appointment.isActive()) {
+            state.cancelHint = situation.finished;
+            state.rescheduleHint = situation.finished;
+        }
+        else {
+            state.cancel = appointment.canTransitionTo(AppointmentStatus::Cancelled);
+            state.reschedule = !appointment.isPaid();
+            if (!state.cancel) state.cancelHint = situation.finished;
+            if (!state.reschedule) state.rescheduleHint = QString::fromUtf8("Оплаченную запись перенести нельзя.");
+        }
     }
 
-    if (ctx->isStaff()) {
-        if (status == AppointmentStatus::Pending && minutesToStart >= 0) {
+    void applyConfirmRules(ActionState& state, const Situation& situation) {
+        if (situation.status == AppointmentStatus::Pending && situation.minutesToStart >= 0) {
             state.confirm = true;
         }
-        else if (status == AppointmentStatus::Pending) {
+        else if (situation.status == AppointmentStatus::Pending) {
             state.confirmHint = QString::fromUtf8("Время записи уже прошло, подтвердить её нельзя.");
         }
         else {
             state.confirmHint = QString::fromUtf8("Подтвердить можно только запись в статусе «Ожидает».");
         }
+    }
 
-        if (status == AppointmentStatus::Confirmed && minutesToStart <= ARRIVAL_EARLY_MINUTES) {
+    void applyArrivedRules(ActionState& state, const Appointment& appointment, const Situation& situation) {
+        if (situation.status == AppointmentStatus::Confirmed && situation.minutesToStart <= ARRIVAL_EARLY_MINUTES) {
             state.arrived = true;
         }
-        else if (status == AppointmentStatus::Pending) {
+        else if (situation.status == AppointmentStatus::Pending) {
             state.arrivedHint = QString::fromUtf8("Сначала подтвердите запись.");
         }
-        else if (status == AppointmentStatus::Confirmed) {
+        else if (situation.status == AppointmentStatus::Confirmed) {
             state.arrivedHint = QString::fromUtf8("Приход можно отметить за %1 минут до начала (с %2).")
-                .arg(ARRIVAL_EARLY_MINUTES).arg(formatClock(appointment->getStart().minuteOfDay() - ARRIVAL_EARLY_MINUTES));
+                .arg(ARRIVAL_EARLY_MINUTES)
+                .arg(formatClock(appointment.getStart().minuteOfDay() - ARRIVAL_EARLY_MINUTES));
         }
         else {
-            state.arrivedHint = finished;
+            state.arrivedHint = situation.finished;
         }
+    }
 
-        if (status == AppointmentStatus::Confirmed && minutesToStart <= 0) {
+    void applyNoShowRules(ActionState& state, const Appointment& appointment, const Situation& situation) {
+        if (situation.status == AppointmentStatus::Confirmed && situation.minutesToStart <= 0) {
             state.noShow = true;
         }
-        else if (status == AppointmentStatus::Pending) {
+        else if (situation.status == AppointmentStatus::Pending) {
             state.noShowHint = QString::fromUtf8("Сначала подтвердите запись.");
         }
-        else if (status == AppointmentStatus::Confirmed) {
-            state.noShowHint = QString::fromUtf8("Неявку можно отметить, когда наступило время записи (с %1).").arg(startText);
+        else if (situation.status == AppointmentStatus::Confirmed) {
+            state.noShowHint = QString::fromUtf8("Неявку можно отметить, когда наступило время записи (с %1).")
+                .arg(formatClock(appointment.getStart().minuteOfDay()));
         }
         else {
-            state.noShowHint = finished;
+            state.noShowHint = situation.finished;
         }
     }
 
-    if (ctx->isAdmin()) {
-        if (status == AppointmentStatus::Arrived && !appointment->isPaid()) state.pay = true;
-        else if (appointment->isPaid()) state.payHint = QString::fromUtf8("Запись уже оплачена.");
-        else state.payHint = QString::fromUtf8("Оплатить можно после отметки «Пришёл».");
+    void applyAdminRules(ActionState& state, const Appointment& appointment, const Situation& situation) {
+        if (situation.status == AppointmentStatus::Arrived && !appointment.isPaid()) {
+            state.pay = true;
+        }
+        else if (appointment.isPaid()) {
+            state.payHint = QString::fromUtf8("Запись уже оплачена.");
+        }
+        else {
+            state.payHint = QString::fromUtf8("Оплатить можно после отметки «Пришёл».");
+        }
         state.remove = true;
     }
+
+    bool belongsToUser(const AppContext* ctx, const Appointment& appointment) {
+        if (ctx->isMaster()) return appointment.getMaster().get() == ctx->master().get();
+        if (ctx->isClient()) return appointment.getClient().get() == ctx->client().get();
+        return true;
+    }
+}
+
+ActionState stateFor(const AppContext* ctx, const std::shared_ptr<Appointment>& appointment) {
+    ActionState state;
+    if (!appointment || !belongsToUser(ctx, *appointment)) return state;
+
+    const Situation situation = {
+        appointment->getStatus(),
+        appointment->getStart().toMinutes() - DateTime::now().toMinutes(),
+        QString::fromUtf8("Запись уже завершена (статус «%1»).").arg(statusText(appointment->getStatus()))
+    };
+
+    applyOwnerRules(state, ctx, *appointment, situation);
+    if (ctx->isStaff()) {
+        applyConfirmRules(state, situation);
+        applyArrivedRules(state, *appointment, situation);
+        applyNoShowRules(state, *appointment, situation);
+    }
+    if (ctx->isAdmin()) applyAdminRules(state, *appointment, situation);
     return state;
 }
 

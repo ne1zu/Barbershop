@@ -97,6 +97,20 @@ namespace {
         return clients[0];
     }
 
+    void settleAppointment(Barbershop& shop, const std::shared_ptr<Administrator>& owner,
+        const std::shared_ptr<Appointment>& appointment, const DateTime& now, int dayOffset, Rng& rng) {
+        const DateTime start = appointment->getStart();
+        if (start.toMinutes() + appointment->getDuration() <= now.toMinutes()) {
+            finishVisit(shop, owner, appointment, rng);
+        }
+        else if (start.toMinutes() > now.toMinutes() && dayOffset >= 0) {
+            if (rng.next(100) < 55) shop.changeStatus(appointment, AppointmentStatus::Confirmed, owner);
+        }
+        else {
+            shop.changeStatus(appointment, AppointmentStatus::Confirmed, owner);
+        }
+    }
+
     void fillDay(Barbershop& shop, const std::shared_ptr<Administrator>& owner, const std::shared_ptr<Master>& master,
         const std::vector<std::shared_ptr<Service>>& services, const std::vector<std::shared_ptr<Client>>& clients,
         int dayOffset, Rng& rng) {
@@ -114,17 +128,8 @@ namespace {
             DateTime start = day.withMinuteOfDay(minute);
             std::shared_ptr<Appointment> appointment = tryAdd(shop, pickClient(clients, rng), master, service, start);
             if (appointment) {
-                long long endMinutes = start.toMinutes() + appointment->getDuration();
                 length = appointment->getDuration();
-                if (endMinutes <= now.toMinutes()) {
-                    finishVisit(shop, owner, appointment, rng);
-                }
-                else if (start.toMinutes() > now.toMinutes() && dayOffset >= 0) {
-                    if (rng.next(100) < 55) shop.changeStatus(appointment, AppointmentStatus::Confirmed, owner);
-                }
-                else {
-                    shop.changeStatus(appointment, AppointmentStatus::Confirmed, owner);
-                }
+                settleAppointment(shop, owner, appointment, now, dayOffset, rng);
             }
             minute += length + 15 * rng.next(3);
         }

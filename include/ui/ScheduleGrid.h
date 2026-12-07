@@ -21,7 +21,7 @@ private:
     Barbershop& shop;
     DateTime day;
     bool showCancelled;
-    int onlyMasterId;
+    int onlyMasterId = -1;
     int selectedId;
     int startMinute;
     int endMinute;
@@ -42,6 +42,8 @@ private:
     int columnAt(int x) const;
     void rebuild();
     void layoutBlocks();
+    int columnOf(int masterId) const;
+    Block buildBlock(const Appointment& appointment, int column, bool faded) const;
     void updateScrollRange();
     void scrollToDefault();
     void paintHeader(QPainter& painter);

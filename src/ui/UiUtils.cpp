@@ -369,7 +369,7 @@ namespace {
             const QString text = plain.text;
             plain.text.clear();
             const QWidget* widget = option.widget;
-            QStyle* style = widget != nullptr ? widget->style() : QApplication::style();
+            const QStyle* style = widget != nullptr ? widget->style() : QApplication::style();
             style->drawControl(QStyle::CE_ItemViewItem, &plain, painter, widget);
             if (text.isEmpty()) return;
 

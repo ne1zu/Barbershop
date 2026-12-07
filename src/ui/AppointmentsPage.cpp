@@ -1,4 +1,5 @@
 #include "AppointmentsPage.h"
+#include <array>
 #include <QComboBox>
 #include <QDateEdit>
 #include <QHBoxLayout>
@@ -11,7 +12,7 @@
 #include "UiUtils.h"
 
 AppointmentsPage::AppointmentsPage(AppContext* contextValue, QWidget* parent)
-    : PageBase(contextValue, parent), showAllMasters(false), loading(false) {
+    : PageBase(contextValue, parent), loading(false) {
     QVBoxLayout* root = new QVBoxLayout(this);
     root->setContentsMargins(28, 20, 28, 24);
     root->setSpacing(14);
@@ -46,7 +47,7 @@ AppointmentsPage::AppointmentsPage(AppContext* contextValue, QWidget* parent)
     table = makeTable({ "№", QString::fromUtf8("Дата"), QString::fromUtf8("Время"), QString::fromUtf8("Создана"), QString::fromUtf8("Клиент"),
         QString::fromUtf8("Мастер"), QString::fromUtf8("Услуга"), QString::fromUtf8("Цена"),
         QString::fromUtf8("Статус"), QString::fromUtf8("Оплата") });
-    const int compactColumns[] = { 0, 1, 2, 3, 7, 8, 9 };
+    const std::array<int, 7> compactColumns = { 0, 1, 2, 3, 7, 8, 9 };
     for (int column : compactColumns) {
         table->horizontalHeader()->setSectionResizeMode(column, QHeaderView::ResizeToContents);
     }

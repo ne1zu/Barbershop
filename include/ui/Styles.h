@@ -1,4 +1,5 @@
 #pragma once
+#include <iterator>
 #include <QColor>
 #include <QPalette>
 #include <QString>
@@ -26,7 +27,7 @@ inline QString applyTokens(QString text) {
         { "@DANGER", "#ef6b70" },
         { "@SUCCESS", "#46c28e" }
     };
-    const int count = static_cast<int>(sizeof(tokens) / sizeof(tokens[0]));
+    const int count = static_cast<int>(std::size(tokens));
     for (int i = 0; i < count; ++i) {
         text.replace(QString::fromLatin1(tokens[i][0]), QString::fromLatin1(tokens[i][1]));
     }

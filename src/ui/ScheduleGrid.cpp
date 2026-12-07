@@ -30,7 +30,7 @@ namespace {
 }
 
 ScheduleGrid::ScheduleGrid(Barbershop& shopValue, QWidget* parent)
-    : QWidget(parent), shop(shopValue), day(DateTime::now()), showCancelled(false), onlyMasterId(-1), selectedId(-1),
+    : QWidget(parent), shop(shopValue), day(DateTime::now()), showCancelled(false), selectedId(-1),
     startMinute(10 * 60), endMinute(20 * 60), columnWidthValue(MIN_COLUMN_WIDTH) {
     setMinimumHeight(360);
     setMouseTracking(false);
@@ -166,6 +166,25 @@ void ScheduleGrid::scrollToDefault() {
     bar->setValue(std::min(target, bar->maximum()));
 }
 
+int ScheduleGrid::columnOf(int masterId) const {
+    for (std::size_t i = 0; i < masterIds.size(); ++i) {
+        if (masterIds[i] == masterId) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+ScheduleGrid::Block ScheduleGrid::buildBlock(const Appointment& appointment, int column, bool faded) const {
+    int top = yOf(appointment.getStart().minuteOfDay());
+    int height = std::max(26, appointment.getDuration() * ROW_HEIGHT / GRID_STEP_MINUTES - 3);
+    int x = columnX(column) + 5;
+    int width = columnWidthValue - 10;
+    if (faded) {
+        x += width / 3;
+        width -= width / 3;
+    }
+    return { QRect(x, top + 1, width, height), appointment.getId(), faded };
+}
+
 void ScheduleGrid::layoutBlocks() {
     blocks.clear();
     int count = std::max(1, static_cast<int>(masterIds.size()));
@@ -177,23 +196,9 @@ void ScheduleGrid::layoutBlocks() {
         for (const auto& appointment : shop.getAppointments()) {
             if (appointment->getStart().dayNumber() != day.dayNumber()) continue;
             bool faded = !appointment->occupiesTime();
-            if (faded != fadedPass) continue;
-            if (faded && !showCancelled) continue;
-            int column = -1;
-            for (std::size_t i = 0; i < masterIds.size(); ++i) {
-                if (masterIds[i] == appointment->getMaster()->getId()) column = static_cast<int>(i);
-            }
-            if (column < 0) continue;
-            int top = yOf(appointment->getStart().minuteOfDay());
-            int height = std::max(26, appointment->getDuration() * ROW_HEIGHT / GRID_STEP_MINUTES - 3);
-            int x = columnX(column) + 5;
-            int width = columnWidthValue - 10;
-            if (faded) {
-                x += width / 3;
-                width -= width / 3;
-            }
-            Block block = { QRect(x, top + 1, width, height), appointment->getId(), faded };
-            blocks.push_back(block);
+            if (faded != fadedPass || (faded && !showCancelled)) continue;
+            int column = columnOf(appointment->getMaster()->getId());
+            if (column >= 0) blocks.push_back(buildBlock(*appointment, column, faded));
         }
     }
 }

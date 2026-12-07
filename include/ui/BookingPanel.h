@@ -51,7 +51,7 @@ private:
     QVBoxLayout* resultsLayout;
     QButtonGroup* optionGroup;
     std::vector<SlotOption> options;
-    int primaryCount;
+    int primaryCount = 0;
 
     Barbershop& shop() const;
     std::shared_ptr<Client> currentClient() const;

@@ -29,12 +29,8 @@ QString CatalogPage::title() const { return QString::fromUtf8("Мастера и
 
 void CatalogPage::onBookClicked(int masterId) { emit bookWithMaster(masterId); }
 
-void CatalogPage::refresh() {
-    const QList<QAbstractButton*> old = bookGroup->buttons();
-    for (QAbstractButton* button : old) bookGroup->removeButton(button);
-    clearLayout(listLayout);
-
-    for (const auto& master : shop().getMasters()) {
+namespace {
+    QFrame* buildMasterCard(const std::shared_ptr<Master>& master, QButtonGroup* bookGroup) {
         QFrame* card = makeCard();
         QVBoxLayout* box = new QVBoxLayout(card);
         box->setContentsMargins(22, 20, 22, 20);
@@ -83,7 +79,17 @@ void CatalogPage::refresh() {
             fitTableHeight(table);
             box->addWidget(table);
         }
-        listLayout->addWidget(card);
+        return card;
+    }
+}
+
+void CatalogPage::refresh() {
+    const QList<QAbstractButton*> old = bookGroup->buttons();
+    for (QAbstractButton* button : old) bookGroup->removeButton(button);
+    clearLayout(listLayout);
+
+    for (const auto& master : shop().getMasters()) {
+        listLayout->addWidget(buildMasterCard(master, bookGroup));
     }
 
     QFrame* ranges = makeCard();

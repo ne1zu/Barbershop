@@ -19,7 +19,7 @@ private:
     QLabel* weekdayLabel;
     QCheckBox* cancelledCheck;
     QPushButton* allMastersButton;
-    bool showAllMasters;
+    bool showAllMasters = false;
     ScheduleGrid* grid;
 
     QFrame* detailsCard;

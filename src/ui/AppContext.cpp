@@ -1,4 +1,5 @@
 #include "AppContext.h"
+#include <exception>
 #include <QMessageBox>
 #include <QPushButton>
 #include "UiUtils.h"
@@ -49,8 +50,10 @@ namespace {
 }
 
 void showError(QWidget* parent, const Barbershop& shop) {
+    const std::exception_ptr failure = std::current_exception();
+    if (!failure) return;
     try {
-        throw;
+        std::rethrow_exception(failure);
     }
     catch (const CancelledException&) {
         return;
@@ -111,7 +114,7 @@ void showError(QWidget* parent, const Barbershop& shop) {
     }
 
     try {
-        throw;
+        std::rethrow_exception(failure);
     }
     catch (const std::exception& error) {
         shop.log("ERROR", error.what());

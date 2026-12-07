@@ -330,7 +330,7 @@ namespace {
         for (int i = 0; i < count; i++) {
             vector<string> f = splitLine(readLine(ctx));
             bool hasLogin = f.size() == CLIENT_FIELD_COUNT;
-            if (f.size() == CLIENT_FIELD_COUNT - 2) f.push_back(hashPassword(DEFAULT_CLIENT_PASSWORD));
+            if (f.size() == CLIENT_FIELD_COUNT - 2) f.push_back(hashPassword(DEFAULT_CLIENT_CODE));
             if (f.size() == CLIENT_FIELD_COUNT - 1) f.push_back("");
             if (f.size() != CLIENT_FIELD_COUNT) {
                 throw FileFormatException(ctx.lineNumber,

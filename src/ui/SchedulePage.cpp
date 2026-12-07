@@ -1,4 +1,5 @@
 #include "SchedulePage.h"
+#include <array>
 #include <QCheckBox>
 #include <QDateEdit>
 #include <QFrame>
@@ -12,7 +13,7 @@
 #include "UiUtils.h"
 
 SchedulePage::SchedulePage(AppContext* contextValue, QWidget* parent)
-    : PageBase(contextValue, parent), showAllMasters(false), selectedId(-1) {
+    : PageBase(contextValue, parent), selectedId(-1) {
     QVBoxLayout* root = new QVBoxLayout(this);
     root->setContentsMargins(28, 20, 28, 24);
     root->setSpacing(14);
@@ -209,7 +210,7 @@ void SchedulePage::updateDetails() {
 }
 
 void SchedulePage::arrangeButtons() {
-    QPushButton* all[] = { confirmButton, arrivedButton, noShowButton, cancelButton, rescheduleButton, payButton };
+    const std::array<QPushButton*, 6> all = { confirmButton, arrivedButton, noShowButton, cancelButton, rescheduleButton, payButton };
     for (QPushButton* button : all) {
         buttonsGrid->removeWidget(button);
     }

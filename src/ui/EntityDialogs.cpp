@@ -65,7 +65,7 @@ ClientDialog::ClientDialog(Barbershop& shopValue, QWidget* parent)
     form->addRow(fieldLabel(QString::fromUtf8("Логин")), loginEdit);
     passwordEdit = new QLineEdit;
     passwordEdit->setEchoMode(QLineEdit::Password);
-    passwordEdit->setPlaceholderText(QString::fromUtf8("Необязательно (по умолчанию: %1)").arg(DEFAULT_CLIENT_PASSWORD));
+    passwordEdit->setPlaceholderText(QString::fromUtf8("Необязательно (по умолчанию: %1)").arg(DEFAULT_CLIENT_CODE));
     form->addRow(fieldLabel(QString::fromUtf8("Пароль")), passwordEdit);
 }
 

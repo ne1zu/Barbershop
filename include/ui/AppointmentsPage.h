@@ -15,7 +15,7 @@ private:
     QComboBox* masterCombo;
     QComboBox* sortCombo;
     QPushButton* allMastersButton;
-    bool showAllMasters;
+    bool showAllMasters = false;
     QTableWidget* table;
     QPushButton* confirmButton;
     QPushButton* arrivedButton;

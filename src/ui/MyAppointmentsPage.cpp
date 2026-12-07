@@ -1,4 +1,5 @@
 #include "MyAppointmentsPage.h"
+#include <array>
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -32,7 +33,7 @@ MyAppointmentsPage::MyAppointmentsPage(AppContext* contextValue, QWidget* parent
     table = makeTable({ QString::fromUtf8("Дата"), QString::fromUtf8("Время"), QString::fromUtf8("Создана"), QString::fromUtf8("Мастер"),
         QString::fromUtf8("Услуга"), QString::fromUtf8("Цена"), QString::fromUtf8("Статус") });
     root->addWidget(table, 1);
-    const int compactColumns[] = { 0, 1, 2, 5, 6 };
+    const std::array<int, 5> compactColumns = { 0, 1, 2, 5, 6 };
     for (int column : compactColumns) {
         table->horizontalHeader()->setSectionResizeMode(column, QHeaderView::ResizeToContents);
     }

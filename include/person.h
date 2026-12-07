@@ -4,7 +4,7 @@
 #include <iostream>
 
 class Person {
-protected:
+private:
     int id;
     std::string name;
     std::string phone;

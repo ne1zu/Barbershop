@@ -22,7 +22,7 @@
 
 BookingPanel::BookingPanel(AppContext* contextValue, bool staffModeValue, QWidget* parent)
     : QWidget(parent), context(contextValue), staffMode(staffModeValue), updating(false), desiredMinute(-1),
-    selectedSlot(-1), primaryCount(0) {
+    selectedSlot(-1) {
     QVBoxLayout* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     QScrollArea* scroll = new QScrollArea;

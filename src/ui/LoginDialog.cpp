@@ -1,4 +1,5 @@
 #include "LoginDialog.h"
+#include <array>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -136,7 +137,7 @@ QWidget* LoginDialog::buildDemoCard() {
         const char* login;
         const char* password;
     };
-    static const DemoUser users[] = {
+    static const std::array<DemoUser, 12> users = {{
         { "Админ Ольга", "admin", "admin123" },
         { "Мастер Алексей", "alex", "alex123" },
         { "Мастер Иван", "ivan", "ivan123" },
@@ -146,10 +147,10 @@ QWidget* LoginDialog::buildDemoCard() {
         { "Мастер Никита", "nikita", "nikita123" },
         { "Мастер Роман", "roman", "roman123" },
         { "Мастер Кирилл", "kirill", "kirill123" },
-        { "Клиент Дмитрий", "dmitry", DEFAULT_CLIENT_PASSWORD },
-        { "Клиент Олег", "oleg", DEFAULT_CLIENT_PASSWORD },
-        { "Клиент Павел", "pavel", DEFAULT_CLIENT_PASSWORD }
-    };
+        { "Клиент Дмитрий", "dmitry", DEFAULT_CLIENT_CODE },
+        { "Клиент Олег", "oleg", DEFAULT_CLIENT_CODE },
+        { "Клиент Павел", "pavel", DEFAULT_CLIENT_CODE }
+    }};
     QFrame* card = new QFrame;
     card->setObjectName("card");
     QVBoxLayout* layout = new QVBoxLayout(card);
@@ -158,7 +159,7 @@ QWidget* LoginDialog::buildDemoCard() {
     layout->addWidget(makeLabel(QString::fromUtf8("ДЕМО-ДАННЫЕ ДЛЯ БЫСТРОГО ВХОДА"), "mutedSmall"));
     QLabel* hint = makeLabel(QString::fromUtf8("Нажмите на кнопку — вход выполнится сразу. "
         "Пароль мастера: логин + 123 (alex123, ivan123, max12345 ...), администратора: admin123, клиентов: %1.")
-        .arg(DEFAULT_CLIENT_PASSWORD), "mutedSmall");
+        .arg(DEFAULT_CLIENT_CODE), "mutedSmall");
     hint->setWordWrap(true);
     layout->addWidget(hint);
     QGridLayout* grid = new QGridLayout;
@@ -178,7 +179,7 @@ QWidget* LoginDialog::buildDemoCard() {
 }
 
 void LoginDialog::onDemo() {
-    QObject* source = sender();
+    const QObject* source = sender();
     if (source == nullptr) return;
     try {
         person = shop.loginUser(ss(source->property("login").toString()), ss(source->property("password").toString()));

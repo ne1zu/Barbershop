@@ -380,7 +380,9 @@ DataPage::DataPage(AppContext* contextValue, QWidget* parent) : PageBase(context
 }
 
 QString DataPage::title() const { return QString::fromUtf8("Данные и отчёты"); }
-void DataPage::refresh() {}
+void DataPage::refresh() {
+    // На странице нет данных, которые нужно обновлять: отчёт формируется по кнопке.
+}
 
 void DataPage::onReport() {
     try {

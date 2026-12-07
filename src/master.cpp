@@ -129,14 +129,14 @@ bool Master::canPerform(const Service& service) const {
 
 double Master::calculatePrice(const Service& service) const {
     std::shared_ptr<MasterService> offer = findOffer(service.getId());
-    if (!offer) throw ServiceNotOfferedException(name, service.getName());
+    if (!offer) throw ServiceNotOfferedException(getName(), service.getName());
     if (offer->hasCustomPrice()) return offer->getCustomPrice();
     return roundMoney(service.getPrice() * getPriceFactor());
 }
 
 int Master::calculateDuration(const Service& service) const {
     std::shared_ptr<MasterService> offer = findOffer(service.getId());
-    if (!offer) throw ServiceNotOfferedException(name, service.getName());
+    if (!offer) throw ServiceNotOfferedException(getName(), service.getName());
     if (offer->hasCustomDuration()) return offer->getCustomDuration();
     return service.getLength();
 }

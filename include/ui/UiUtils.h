@@ -1,5 +1,4 @@
 #pragma once
-class QComboBox;
 #include <memory>
 #include <string>
 #include <vector>
@@ -12,6 +11,7 @@ class QComboBox;
 #include "datetime.h"
 #include "payment.h"
 
+class QComboBox;
 class QFrame;
 class QLabel;
 class QLayout;

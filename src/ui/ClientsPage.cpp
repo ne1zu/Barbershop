@@ -184,6 +184,27 @@ void ClientsPage::refresh() {
     showDetails();
 }
 
+namespace {
+    std::set<int> clientIdsOfMaster(const Barbershop& shop, const Master* master) {
+        std::set<int> result;
+        for (const auto& appointment : shop.getAppointments()) {
+            if (appointment->getMaster().get() == master) result.insert(appointment->getClient()->getId());
+        }
+        return result;
+    }
+
+    bool matchesMode(const Client& client, int mode, const std::set<int>& mine) {
+        if (mode == 3) return mine.count(client.getId()) > 0;
+        if (mode == 1) return !client.isBanned();
+        if (mode == 2) return client.isBanned();
+        return true;
+    }
+
+    bool matchesSearch(const QString& name, const QString& phone, const QString& filter) {
+        return filter.isEmpty() || name.contains(filter, Qt::CaseInsensitive) || phone.contains(filter);
+    }
+}
+
 void ClientsPage::fillList() {
     loading = true;
     int keep = -1;
@@ -195,18 +216,12 @@ void ClientsPage::fillList() {
     int mode = filterCombo->currentData().toInt();
     int total = shop().getClients().getCount();
     std::set<int> myClientIds;
-    if (mode == 3 && ctx()->isMaster()) {
-        for (const auto& appointment : shop().getAppointments()) {
-            if (appointment->getMaster().get() == ctx()->master().get()) myClientIds.insert(appointment->getClient()->getId());
-        }
-    }
+    if (mode == 3 && ctx()->isMaster()) myClientIds = clientIdsOfMaster(shop(), ctx()->master().get());
     for (const auto& client : shop().getClients()) {
-        if (mode == 3 && myClientIds.count(client->getId()) == 0) continue;
-        if (mode == 1 && client->isBanned()) continue;
-        if (mode == 2 && !client->isBanned()) continue;
+        if (!matchesMode(*client, mode, myClientIds)) continue;
         QString name = qs(client->getName());
         QString phone = qs(client->getPhone());
-        if (!filter.isEmpty() && !name.contains(filter, Qt::CaseInsensitive) && !phone.contains(filter)) continue;
+        if (!matchesSearch(name, phone, filter)) continue;
         QString text = name + "\n" + phone;
         if (client->isBanned()) text += QString::fromUtf8("  ·  заблокирован");
         QListWidgetItem* item = new QListWidgetItem(text);
