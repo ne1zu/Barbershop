@@ -419,7 +419,7 @@ void fitTableHeight(QTableWidget* table) {
 
 void clearLayout(QLayout* layout) {
     while (layout->count() > 0) {
-        QLayoutItem* item = layout->takeAt(0);
+        std::unique_ptr<QLayoutItem> item(layout->takeAt(0));
         if (item->widget() != nullptr) {
             item->widget()->hide();
             item->widget()->deleteLater();
@@ -427,7 +427,6 @@ void clearLayout(QLayout* layout) {
         else if (item->layout() != nullptr) {
             clearLayout(item->layout());
         }
-        delete item;
     }
 }
 
