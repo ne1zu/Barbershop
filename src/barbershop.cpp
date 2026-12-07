@@ -102,6 +102,19 @@ void Barbershop::replaceContent(Barbershop&& other) {
     payments = std::move(other.payments);
 }
 
+bool Barbershop::isLoginTaken(std::string_view login) const {
+    for (const auto& other : clients) {
+        if (other->getLogin() == login) return true;
+    }
+    for (const auto& master : masters) {
+        if (master->getLogin() == login) return true;
+    }
+    for (const auto& administrator : administrators) {
+        if (administrator->getLogin() == login) return true;
+    }
+    return false;
+}
+
 void Barbershop::restoreAppointment(std::shared_ptr<Appointment> appointment) {
     if (!appointment) throw NullObjectException("Barbershop::restoreAppointment", "appointment");
     if (!clients.contains(*appointment->getClient()) || !masters.contains(*appointment->getMaster())
@@ -113,13 +126,13 @@ void Barbershop::restoreAppointment(std::shared_ptr<Appointment> appointment) {
         throw DuplicateObjectException("Запись №", std::to_string(appointment->getId()));
     }
     if (appointment->occupiesTime()) {
-        std::shared_ptr<Appointment> masterConflict = findMasterConflict(*appointment->getMaster(),
+        std::shared_ptr<Appointment> masterConflict = findConflict(appointment->getMaster().get(), nullptr,
             appointment->getStart(), appointment->getDuration(), nullptr);
         if (masterConflict) {
             throw TimeAlreadyBookedException("Мастер", appointment->getMaster()->getName(),
                 masterConflict->getTimeRange());
         }
-        std::shared_ptr<Appointment> clientConflict = findClientConflict(*appointment->getClient(),
+        std::shared_ptr<Appointment> clientConflict = findConflict(nullptr, appointment->getClient().get(),
             appointment->getStart(), appointment->getDuration(), nullptr);
         if (clientConflict) {
             throw TimeAlreadyBookedException("Клиент", appointment->getClient()->getName(),
@@ -162,13 +175,7 @@ Barbershop& Barbershop::operator+=(std::shared_ptr<Client> client) {
     if (!client) throw NullObjectException("Barbershop::operator+=", "client");
     if (isBlank(client->getName())) throw InvalidDataException("клиент", "у клиента нет имени или телефона");
     if (clients.contains(*client)) throw DuplicateObjectException("Клиент с телефоном", client->getPhone());
-    bool loginTaken = false;
-    for (const auto& other : clients) loginTaken = loginTaken || other->getLogin() == client->getLogin();
-    for (const auto& master : masters) loginTaken = loginTaken || master->getLogin() == client->getLogin();
-    for (const auto& administrator : administrators) {
-        loginTaken = loginTaken || administrator->getLogin() == client->getLogin();
-    }
-    if (loginTaken) throw DuplicateObjectException("Пользователь с логином", client->getLogin());
+    if (isLoginTaken(client->getLogin())) throw DuplicateObjectException("Пользователь с логином", client->getLogin());
     clients.add(client);
     log("ADD", "Client '" + client->getName() + "'");
     return *this;
@@ -178,6 +185,7 @@ Barbershop& Barbershop::operator+=(std::shared_ptr<Master> master) {
     if (!master) throw NullObjectException("Barbershop::operator+=", "master");
     if (isBlank(master->getName())) throw InvalidDataException("мастер", "у мастера нет имени или логина");
     if (masters.contains(*master)) throw DuplicateObjectException("Мастер с логином", master->getLogin());
+    if (isLoginTaken(master->getLogin())) throw DuplicateObjectException("Пользователь с логином", master->getLogin());
     masters.add(master);
     log("ADD", "Master '" + master->getName() + "'");
     return *this;
@@ -190,6 +198,9 @@ Barbershop& Barbershop::operator+=(std::shared_ptr<Administrator> administrator)
     }
     if (administrators.contains(*administrator)) {
         throw DuplicateObjectException("Администратор с логином", administrator->getLogin());
+    }
+    if (isLoginTaken(administrator->getLogin())) {
+        throw DuplicateObjectException("Пользователь с логином", administrator->getLogin());
     }
     administrators.add(administrator);
     log("ADD", "Administrator '" + administrator->getName() + "'");
@@ -323,20 +334,12 @@ std::shared_ptr<Person> Barbershop::loginUser(std::string_view identifier, std::
     throw AuthenticationException();
 }
 
-std::shared_ptr<Appointment> Barbershop::findMasterConflict(const Master& master, const DateTime& start,
-    int duration, const Appointment* ignored) const {
+std::shared_ptr<Appointment> Barbershop::findConflict(const Master* master, const Client* client,
+    const DateTime& start, int duration, const Appointment* ignored) const {
     for (const auto& item : appointments) {
         if (item.get() == ignored || !item->occupiesTime()) continue;
-        if (*item->getMaster() == master && item->overlapsInterval(start, duration)) return item;
-    }
-    return nullptr;
-}
-
-std::shared_ptr<Appointment> Barbershop::findClientConflict(const Client& client, const DateTime& start,
-    int duration, const Appointment* ignored) const {
-    for (const auto& item : appointments) {
-        if (item.get() == ignored || !item->occupiesTime()) continue;
-        if (*item->getClient() == client && item->overlapsInterval(start, duration)) return item;
+        bool sameSide = (master && *item->getMaster() == *master) || (client && *item->getClient() == *client);
+        if (sameSide && item->overlapsInterval(start, duration)) return item;
     }
     return nullptr;
 }
@@ -346,11 +349,11 @@ void Barbershop::checkAvailability(const Master& master, const Client& client, c
     if (!master.worksAt(start, duration)) {
         throw OutsideWorkingHoursException(master.getName(), start.toString());
     }
-    std::shared_ptr<Appointment> masterConflict = findMasterConflict(master, start, duration, ignored);
+    std::shared_ptr<Appointment> masterConflict = findConflict(&master, nullptr, start, duration, ignored);
     if (masterConflict) {
         throw TimeAlreadyBookedException("Мастер", master.getName(), masterConflict->getTimeRange());
     }
-    std::shared_ptr<Appointment> clientConflict = findClientConflict(client, start, duration, ignored);
+    std::shared_ptr<Appointment> clientConflict = findConflict(nullptr, &client, start, duration, ignored);
     if (clientConflict) {
         throw TimeAlreadyBookedException("Клиент", client.getName(), clientConflict->getTimeRange());
     }
@@ -359,8 +362,7 @@ void Barbershop::checkAvailability(const Master& master, const Client& client, c
 bool Barbershop::isSlotFree(const Master& master, const Client* client, const DateTime& start,
     int duration) const {
     if (!master.worksAt(start, duration)) return false;
-    if (findMasterConflict(master, start, duration, nullptr)) return false;
-    return client == nullptr || findClientConflict(*client, start, duration, nullptr) == nullptr;
+    return findConflict(&master, client, start, duration, nullptr) == nullptr;
 }
 
 std::shared_ptr<Appointment> Barbershop::book(std::shared_ptr<Client> client, std::shared_ptr<Master> master,
@@ -400,6 +402,9 @@ void Barbershop::reschedule(std::shared_ptr<Appointment> appointment, const Date
     }
     if (!appointment->isActive()) {
         throw InvalidStatusTransitionException(statusTitle(appointment->getStatus()), "перенесена");
+    }
+    if (appointment->getClient()->isBanned()) {
+        throw ClientBannedException(appointment->getClient()->getName());
     }
     checkClientTimeLimit(actor, *appointment, "reschedule");
     if (newStart < DateTime::now()) {

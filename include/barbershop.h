@@ -31,10 +31,9 @@ private:
     std::shared_ptr<Logger> journal;
     mutable std::deque<std::string> recentEvents;
 
-    std::shared_ptr<Appointment> findMasterConflict(const Master& master, const DateTime& start,
-        int duration, const Appointment* ignored) const;
-    std::shared_ptr<Appointment> findClientConflict(const Client& client, const DateTime& start,
-        int duration, const Appointment* ignored) const;
+    bool isLoginTaken(std::string_view login) const;
+    std::shared_ptr<Appointment> findConflict(const Master* master, const Client* client,
+        const DateTime& start, int duration, const Appointment* ignored) const;
     void checkAvailability(const Master& master, const Client& client, const DateTime& start,
         int duration, const Appointment* ignored) const;
 
