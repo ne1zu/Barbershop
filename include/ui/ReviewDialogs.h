@@ -2,14 +2,37 @@
 #include <array>
 #include <memory>
 #include <QDialog>
+#include <QFrame>
 #include "AppContext.h"
 #include "appointment.h"
 #include "master.h"
 
+class QEvent;
 class QLabel;
 class QPlainTextEdit;
 class QPushButton;
 class QVBoxLayout;
+
+class StarRow : public QWidget {
+    Q_OBJECT
+
+private:
+    std::array<QPushButton*, 5> buttons;
+    int current = 0;
+
+    void paint(int upTo);
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
+signals:
+    void picked(int rating);
+
+public:
+    explicit StarRow(QWidget* parent = nullptr);
+    void setRating(int value);
+    int rating() const;
+};
 
 class ReviewDialog : public QDialog {
     Q_OBJECT
@@ -17,7 +40,7 @@ class ReviewDialog : public QDialog {
 private:
     AppContext* context;
     std::shared_ptr<Appointment> appointment;
-    std::array<QPushButton*, 5> starButtons;
+    StarRow* stars;
     QLabel* ratingHint;
     QLabel* counterLabel;
     QPlainTextEdit* commentEdit;
@@ -30,7 +53,8 @@ private slots:
     void onCommentChanged();
 
 public:
-    ReviewDialog(AppContext* contextValue, const std::shared_ptr<Appointment>& appointmentValue, QWidget* parent);
+    ReviewDialog(AppContext* contextValue, const std::shared_ptr<Appointment>& appointmentValue, QWidget* parent,
+        int initialRating = 0);
     void accept() override;
 };
 
@@ -50,4 +74,25 @@ private:
 public:
     ReviewListDialog(AppContext* contextValue, const std::shared_ptr<Master>& masterValue, QWidget* parent);
     bool hasChanges() const;
+};
+
+class ReviewPrompt : public QFrame {
+    Q_OBJECT
+
+private:
+    AppContext* context;
+    std::shared_ptr<Appointment> target;
+    QLabel* infoLabel;
+    QLabel* moreLabel;
+    StarRow* stars;
+
+private slots:
+    void onStarPicked(int rating);
+
+signals:
+    void reviewed();
+
+public:
+    ReviewPrompt(AppContext* contextValue, QWidget* parent);
+    void refresh();
 };

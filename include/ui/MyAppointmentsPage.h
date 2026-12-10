@@ -5,6 +5,7 @@ class QComboBox;
 class QLabel;
 class QPushButton;
 class QTableWidget;
+class ReviewPrompt;
 
 class MyAppointmentsPage : public PageBase {
     Q_OBJECT
@@ -16,6 +17,7 @@ private:
     QPushButton* cancelButton;
     QLabel* actionHint;
     QComboBox* sortCombo;
+    ReviewPrompt* reviewPrompt;
 
     std::shared_ptr<Appointment> selected() const;
 

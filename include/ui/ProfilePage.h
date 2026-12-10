@@ -4,6 +4,7 @@
 class QLabel;
 class QProgressBar;
 class QTableWidget;
+class ReviewPrompt;
 
 class ProfilePage : public PageBase {
     Q_OBJECT
@@ -20,6 +21,7 @@ private:
     QLabel* progressText;
     QProgressBar* progress;
     QTableWidget* history;
+    ReviewPrompt* reviewPrompt;
 
 public:
     explicit ProfilePage(AppContext* contextValue, QWidget* parent = nullptr);

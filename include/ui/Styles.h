@@ -76,6 +76,7 @@ QInputDialog QLabel { color: @TEXT; }
 #scoreValue { font-size: 22px; font-weight: 700; color: @ACCENT; }
 #stars { color: #f0c850; font-size: 14px; }
 #starsLarge { color: #f0c850; font-size: 20px; }
+#reviewPrompt { background: @CARD2; border: 1px solid @ACCENT; border-radius: 12px; }
 #reviewCard { background: @CARD2; border: 1px solid @BORDERSOFT; border-radius: 10px; }
 #reviewText { color: @TEXT; font-size: 13px; }
 #ratingHint { color: @ACCENT; font-size: 13px; font-weight: 600; }

@@ -71,6 +71,7 @@ QString reviewsCountText(int count);
 QString ratingSummary(const Barbershop& shop, const Master& master);
 QString ratingShort(const Barbershop& shop, const Master& master);
 QString reviewerName(const std::string& fullName);
+std::vector<std::shared_ptr<Appointment>> unreviewedVisits(const Barbershop& shop, const Client& client);
 std::shared_ptr<Review> findReviewByAppointment(const Barbershop& shop, const Appointment& appointment);
 
 QLabel* makeLabel(const QString& text, const QString& objectName = QString());
