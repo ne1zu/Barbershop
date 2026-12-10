@@ -1,15 +1,18 @@
 #pragma once
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 #include <QDate>
 #include <QIcon>
+#include <QPixmap>
 #include <QString>
 #include <QStringList>
 #include "appointment.h"
 #include "barbershop.h"
 #include "datetime.h"
 #include "payment.h"
+#include "review.h"
 
 class QComboBox;
 class QFrame;
@@ -19,6 +22,10 @@ class QPushButton;
 class QTableWidget;
 class QTableWidgetItem;
 class QWidget;
+
+enum class DialogKind { Info, Success, Warning, Error, Question };
+
+QPixmap dialogPixmap(DialogKind kind);
 
 QString qs(const std::string& text);
 std::string ss(const QString& text);
@@ -53,7 +60,18 @@ std::shared_ptr<Appointment> findAppointmentById(const Barbershop& shop, int id)
 std::vector<std::shared_ptr<Appointment>> sortedAppointments(const Barbershop& shop);
 std::vector<std::shared_ptr<Appointment>> sortedAppointments(const Barbershop& shop, int order);
 void addSortItems(QComboBox* combo);
-void fillClientHistory(QTableWidget* table, const Barbershop& shop, const std::shared_ptr<Client>& client);
+using RateHandler = std::function<void(const std::shared_ptr<Appointment>&)>;
+void fillClientHistory(QTableWidget* table, const Barbershop& shop, const std::shared_ptr<Client>& client,
+    const RateHandler& onRate = RateHandler());
+
+QFrame* makeReviewCard(const std::shared_ptr<Review>& review, QPushButton** removeButton = nullptr);
+QString starsText(int rating);
+QLabel* makeStars(int rating, bool large = false);
+QString reviewsCountText(int count);
+QString ratingSummary(const Barbershop& shop, const Master& master);
+QString ratingShort(const Barbershop& shop, const Master& master);
+QString reviewerName(const std::string& fullName);
+std::shared_ptr<Review> findReviewByAppointment(const Barbershop& shop, const Appointment& appointment);
 
 QLabel* makeLabel(const QString& text, const QString& objectName = QString());
 QLabel* makeBadge(const QString& text, const QString& kind);

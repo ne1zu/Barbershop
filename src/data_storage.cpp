@@ -29,6 +29,7 @@ namespace {
     const string ADMINISTRATORS_SECTION = "ADMINISTRATORS";
     const string APPOINTMENTS_SECTION = "APPOINTMENTS";
     const string PAYMENTS_SECTION = "PAYMENTS";
+    const string REVIEWS_SECTION = "REVIEWS";
 
     const size_t HEADER_FIELD_COUNT = 2;
     const size_t SECTION_FIELD_COUNT = 2;
@@ -41,11 +42,12 @@ namespace {
     const size_t ADMINISTRATOR_FIELD_COUNT = 6;
     const size_t APPOINTMENT_FIELD_COUNT = 11;
     const size_t PAYMENT_FIELD_COUNT = 6;
+    const size_t REVIEW_FIELD_COUNT = 5;
 
     struct LoadContext {
         ifstream file;
         string filename;
-        int lineNumber;
+        int lineNumber = 0;
         unique_ptr<Barbershop> shop;
         unordered_map<int, shared_ptr<Client>> clients;
         unordered_map<int, shared_ptr<Master>> masters;
@@ -53,7 +55,7 @@ namespace {
         unordered_map<int, shared_ptr<Appointment>> appointments;
         set<int> paidAppointmentIds;
 
-        explicit LoadContext(const string& name) : file(name), filename(name), lineNumber(0) {}
+        explicit LoadContext(const string& name) : file(name), filename(name) {}
     };
 
     int countNotes(const Barbershop& shop) {
@@ -158,6 +160,15 @@ namespace {
         }
     }
 
+    void writeReviews(ostream& os, const Barbershop& shop) {
+        writeSectionHeader(os, REVIEWS_SECTION, shop.getReviews().getCount());
+        for (const auto& review : shop.getReviews()) {
+            os << review->getId() << FIELD_SEPARATOR << review->getAppointment()->getId() << FIELD_SEPARATOR
+                << review->getRating() << FIELD_SEPARATOR << review->getCreatedAt().toString() << FIELD_SEPARATOR
+                << review->getComment() << '\n';
+        }
+    }
+
     string readLine(LoadContext& ctx) {
         string line;
         if (!getline(ctx.file, line)) {
@@ -169,16 +180,16 @@ namespace {
         return line;
     }
 
-    vector<string> splitLine(const string& line) {
+    vector<string> splitLine(string_view line) {
         vector<string> fields;
         size_t start = 0;
         size_t position = line.find(FIELD_SEPARATOR);
         while (position != string::npos) {
-            fields.push_back(line.substr(start, position - start));
+            fields.emplace_back(line.substr(start, position - start));
             start = position + 1;
             position = line.find(FIELD_SEPARATOR, start);
         }
-        fields.push_back(line.substr(start));
+        fields.emplace_back(line.substr(start));
         return fields;
     }
 
@@ -235,8 +246,8 @@ namespace {
         int year = 0;
         int hour = 0;
         int minute = 0;
-        if (space == string::npos || !DateTime::parseDate(text.substr(0, space), day, month, year)
-            || !DateTime::parseTime(text.substr(space + 1), hour, minute)) {
+        if (space == string::npos || !DateTime::parseDate(string_view(text).substr(0, space), day, month, year)
+            || !DateTime::parseTime(string_view(text).substr(space + 1), hour, minute)) {
             throw FileFormatException(ctx.lineNumber,
                 "поле «" + field + "» должно иметь вид дд.мм.гггг чч:мм, найдено \"" + text + "\"");
         }
@@ -294,8 +305,7 @@ namespace {
     }
 
     void readShop(LoadContext& ctx) {
-        int count = readSectionHeader(ctx, SHOP_SECTION);
-        if (count != 1) {
+        if (const int count = readSectionHeader(ctx, SHOP_SECTION); count != 1) {
             throw FileFormatException(ctx.lineNumber,
                 "раздел " + SHOP_SECTION + " должен содержать ровно одну запись");
         }
@@ -311,13 +321,13 @@ namespace {
             requireNewId(ctx.services, id, ctx, "Service");
             double price = parseDouble(f[2], ctx, "price");
             int length = parseInt(f[3], ctx, "duration");
-            shared_ptr<Service> service = make_shared<Service>(id, f[1], price, length);
+            auto service = make_shared<Service>(id, f[1], price, length);
             *ctx.shop += service;
             ctx.services[id] = service;
         }
     }
 
-    string legacyClientLogin(int id, const string& phone) {
+    string legacyClientLogin(int id, string_view phone) {
         if (phone == "+375291110001") return "dmitry";
         if (phone == "+375291110002") return "sergey";
         if (phone == "+375291110003") return "oleg";
@@ -331,7 +341,7 @@ namespace {
             vector<string> f = splitLine(readLine(ctx));
             bool hasLogin = f.size() == CLIENT_FIELD_COUNT;
             if (f.size() == CLIENT_FIELD_COUNT - 2) f.push_back(hashPassword(DEFAULT_CLIENT_CODE));
-            if (f.size() == CLIENT_FIELD_COUNT - 1) f.push_back("");
+            if (f.size() == CLIENT_FIELD_COUNT - 1) f.emplace_back();
             if (f.size() != CLIENT_FIELD_COUNT) {
                 throw FileFormatException(ctx.lineNumber,
                     "ожидалось полей: " + to_string(CLIENT_FIELD_COUNT) + ", найдено: " + to_string(f.size()));
@@ -346,7 +356,7 @@ namespace {
             int noShows = parseInt(f[6], ctx, "no-shows");
             int cancels = parseInt(f[7], ctx, "cancellations");
             double spent = parseDouble(f[8], ctx, "spent");
-            shared_ptr<Client> client = make_shared<Client>(id, f[1], f[2], banned, f[4], visits, noShows,
+            auto client = make_shared<Client>(id, f[1], f[2], banned, f[4], visits, noShows,
                 cancels, spent);
             if (f[9].size() != PASSWORD_HASH_LENGTH) {
                 throw FileFormatException(ctx.lineNumber, "поле «password» повреждено");
@@ -377,7 +387,7 @@ namespace {
             int workStart = parseInt(f[7], ctx, "work start");
             int workEnd = parseInt(f[8], ctx, "work end");
             int dayOff = parseInt(f[9], ctx, "day off");
-            shared_ptr<Master> master = make_shared<Master>(id, f[1], f[2], f[3], f[4], experience, rating,
+            auto master = make_shared<Master>(id, f[1], f[2], f[3], f[4], experience, rating,
                 workStart, workEnd, dayOff);
             *ctx.shop += master;
             ctx.masters[id] = master;
@@ -420,7 +430,7 @@ namespace {
         int count = readSectionHeader(ctx, APPOINTMENTS_SECTION);
         for (int i = 0; i < count; i++) {
             vector<string> f = splitLine(readLine(ctx));
-            if (f.size() == APPOINTMENT_FIELD_COUNT - 1) f.push_back("");
+            if (f.size() == APPOINTMENT_FIELD_COUNT - 1) f.emplace_back();
             if (f.size() != APPOINTMENT_FIELD_COUNT) {
                 throw FileFormatException(ctx.lineNumber,
                     "ожидалось полей: " + to_string(APPOINTMENT_FIELD_COUNT) + ", найдено: " + to_string(f.size()));
@@ -440,9 +450,8 @@ namespace {
             bool firstVisit = parseFlag(f[8], ctx, "first visit");
             bool paid = parseFlag(f[9], ctx, "paid");
             DateTime created = f[10].empty() ? start.addDays(-1) : parseDateTime(f[10], ctx, "created");
-            DateTime now = DateTime::now();
-            if (created.toMinutes() > now.toMinutes()) created = now.addMinutes(-(30 + (id * 37) % 600));
-            shared_ptr<Appointment> appointment = make_shared<Appointment>(id, client, master, service, price,
+            if (const DateTime now = DateTime::now(); created.toMinutes() > now.toMinutes()) created = now.addMinutes(-(30 + (id * 37) % 600));
+            auto appointment = make_shared<Appointment>(id, client, master, service, price,
                 duration, start, status, firstVisit, paid, created);
             ctx.shop->restoreAppointment(appointment);
             ctx.appointments[id] = appointment;
@@ -466,11 +475,25 @@ namespace {
             ctx.shop->restorePayment(make_shared<Payment>(id, appointment, amount, discount, method, paidAt));
             ctx.paidAppointmentIds.insert(appointmentId);
         }
-        for (const auto& entry : ctx.appointments) {
-            if (entry.second->isPaid() && ctx.paidAppointmentIds.count(entry.first) == 0) {
+        for (const auto& [id, appointment] : ctx.appointments) {
+            if (appointment->isPaid() && ctx.paidAppointmentIds.count(id) == 0) {
                 throw FileFormatException(ctx.lineNumber,
-                    "запись №" + to_string(entry.first) + " отмечена как оплаченная, но платежа нет");
+                    "запись №" + to_string(id) + " отмечена как оплаченная, но платежа нет");
             }
+        }
+    }
+
+    void readReviews(LoadContext& ctx) {
+        if (ctx.file.peek() == char_traits<char>::eof()) return;
+        int count = readSectionHeader(ctx, REVIEWS_SECTION);
+        for (int i = 0; i < count; i++) {
+            vector<string> f = readFields(ctx, REVIEW_FIELD_COUNT);
+            int id = parseId(f[0], ctx, "review id");
+            int appointmentId = parseId(f[1], ctx, "appointment id");
+            shared_ptr<Appointment> appointment = requireExisting(ctx.appointments, appointmentId, ctx, "Appointment");
+            int rating = parseInt(f[2], ctx, "rating");
+            DateTime createdAt = parseDateTime(f[3], ctx, "review time");
+            ctx.shop->restoreReview(make_shared<Review>(id, appointment, rating, f[4], createdAt));
         }
     }
 
@@ -490,9 +513,9 @@ namespace {
 DataStorage::DataStorage(const string& filenameValue) : filename(filenameValue) {}
 
 void DataStorage::save(const Barbershop& shop) const {
-    const string temporaryName = filename + ".tmp";
+    const filesystem::path temporaryName = filesystem::path(filename).concat(".tmp");
     ofstream file(temporaryName);
-    if (!file) throw FileOpenException(temporaryName, "запись");
+    if (!file) throw FileOpenException(temporaryName.string(), "запись");
 
     file << setprecision(10);
     file << FORMAT_HEADER << FIELD_SEPARATOR << FORMAT_VERSION << '\n';
@@ -505,12 +528,13 @@ void DataStorage::save(const Barbershop& shop) const {
     writeAdministrators(file, shop);
     writeAppointments(file, shop);
     writePayments(file, shop);
+    writeReviews(file, shop);
 
     file.close();
     if (!file) {
         error_code ignored;
         filesystem::remove(temporaryName, ignored);
-        throw FileIOException(temporaryName, "запись");
+        throw FileIOException(temporaryName.string(), "запись");
     }
 
     error_code renameError;
@@ -537,6 +561,7 @@ Barbershop DataStorage::load() const {
         readAdministrators(ctx);
         readAppointments(ctx);
         readPayments(ctx);
+        readReviews(ctx);
         ensureNoTrailingData(ctx);
     }
     catch (const FileFormatException&) {
@@ -549,6 +574,7 @@ Barbershop DataStorage::load() const {
         throw FileFormatException(ctx.lineNumber, error.what());
     }
 
+    ctx.shop->recalculateRatings();
     Barbershop result = std::move(*ctx.shop);
     return result;
 }

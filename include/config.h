@@ -39,3 +39,8 @@ const char* const STATE_FILE_NAME = "barbershop_state.txt";
 const char* const LOG_FILE_NAME = "barbershop_log.txt";
 const char* const REPORT_FILE_NAME = "barbershop_report.txt";
 const int RECENT_EVENTS_LIMIT = 8;
+
+const int MIN_REVIEW_RATING = 1;
+const int MAX_REVIEW_RATING = 5;
+const int MAX_REVIEW_CHARS = 300;
+const int RECENT_REVIEWS_LIMIT = 3;

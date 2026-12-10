@@ -18,9 +18,11 @@ struct ShopStatistics {
     int newClients;
     int bannedClients;
     int servedClients;
-    std::map<std::string, int> clientsByLevel;
-    std::map<std::string, int> visitsByService;
-    std::map<std::string, double> revenueByMaster;
+    int reviewsCount;
+    double averageRating;
+    std::map<std::string, int, std::less<>> clientsByLevel;
+    std::map<std::string, int, std::less<>> visitsByService;
+    std::map<std::string, double, std::less<>> revenueByMaster;
     std::string topService;
     int topServiceVisits;
     std::string topMaster;
@@ -36,6 +38,8 @@ struct MasterStatistics {
     int cancelled;
     int upcoming;
     int uniqueClients;
+    int reviewsCount;
+    double averageRating;
 };
 
 ShopStatistics calculateStatistics(const Barbershop& shop);

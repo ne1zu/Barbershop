@@ -62,12 +62,14 @@ void Service::printInfo(std::ostream& os) const {
         << " | Duration: " << length << " min";
 }
 
-std::ostream& operator<<(std::ostream& os, const Service& service) {
+std::ostream& Service::writeTo(std::ostream& os) const {
+    const Service& service = *this;
     service.printInfo(os);
     return os;
 }
 
-std::istream& operator>>(std::istream& is, Service& service) {
+std::istream& Service::readFrom(std::istream& is) {
+    Service& service = *this;
     Service probe;
     std::string nameValue = askText(is, "Enter Service Name: ", probe, &Service::setName);
     double priceValue = askNumber(is, "Enter Base Price: ", probe, &Service::setPrice);

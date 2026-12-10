@@ -42,7 +42,7 @@ private:
     QAction* unbanAction;
     QAction* visitsAction;
     QTableWidget* history;
-    bool loading;
+    bool loading = false;
 
     std::shared_ptr<Client> selected() const;
     void fillList();
@@ -51,7 +51,6 @@ private:
 
 private slots:
     void onSearchChanged();
-    void onFilterChanged();
     void onSelectionChanged();
     void onNewClient();
     void onAddNote();

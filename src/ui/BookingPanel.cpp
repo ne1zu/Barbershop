@@ -1,4 +1,5 @@
 #include "BookingPanel.h"
+#include "QtOwnership.h"
 #include <QButtonGroup>
 #include <QComboBox>
 #include <QCompleter>
@@ -21,18 +22,18 @@
 #include "utils.h"
 
 BookingPanel::BookingPanel(AppContext* contextValue, bool staffModeValue, QWidget* parent)
-    : QWidget(parent), context(contextValue), staffMode(staffModeValue), updating(false), desiredMinute(-1),
-    selectedSlot(-1) {
-    QVBoxLayout* outer = new QVBoxLayout(this);
+    : QWidget(parent), context(contextValue), staffMode(staffModeValue), clientRow(makeQt<QWidget>()),
+        clientCombo(makeQt<QComboBox>()), tabs(makeQt<QTabWidget>()) {
+    auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
-    QScrollArea* scroll = new QScrollArea;
+    auto* scroll = makeQt<QScrollArea>();
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     outer->addWidget(scroll);
 
-    QWidget* inner = new QWidget;
+    auto* inner = makeQt<QWidget>();
     scroll->setWidget(inner);
-    QVBoxLayout* root = new QVBoxLayout(inner);
+    auto* root = new QVBoxLayout(inner);
     root->setContentsMargins(0, 0, 8, 0);
     root->setSpacing(14);
 
@@ -42,12 +43,10 @@ BookingPanel::BookingPanel(AppContext* contextValue, bool staffModeValue, QWidge
     bannerLabel->setVisible(false);
     root->addWidget(bannerLabel);
 
-    clientRow = new QWidget;
-    QHBoxLayout* clientLayout = new QHBoxLayout(clientRow);
+    auto* clientLayout = new QHBoxLayout(clientRow);
     clientLayout->setContentsMargins(0, 0, 0, 0);
     clientLayout->setSpacing(10);
     clientLayout->addWidget(makeLabel(QString::fromUtf8("КЛИЕНТ"), "fieldLabel"));
-    clientCombo = new QComboBox;
     clientCombo->setEditable(true);
     clientCombo->setInsertPolicy(QComboBox::NoInsert);
     clientCombo->setMinimumWidth(320);
@@ -59,7 +58,6 @@ BookingPanel::BookingPanel(AppContext* contextValue, bool staffModeValue, QWidge
     clientRow->setVisible(staffMode);
     root->addWidget(clientRow);
 
-    tabs = new QTabWidget;
     tabs->addTab(buildManualTab(), QString::fromUtf8("Выбрать время"));
     tabs->addTab(buildSmartTab(), QString::fromUtf8("Умный подбор"));
     root->addWidget(tabs, 1);
@@ -80,19 +78,19 @@ BookingPanel::BookingPanel(AppContext* contextValue, bool staffModeValue, QWidge
 Barbershop& BookingPanel::shop() const { return context->shop(); }
 
 QWidget* BookingPanel::buildManualTab() {
-    QWidget* page = new QWidget;
-    QVBoxLayout* layout = new QVBoxLayout(page);
+    auto* page = makeQt<QWidget>();
+    auto* layout = new QVBoxLayout(page);
     layout->setContentsMargins(0, 14, 0, 0);
     layout->setSpacing(14);
 
     QFrame* card = makeCard();
-    QGridLayout* form = new QGridLayout(card);
+    auto* form = new QGridLayout(card);
     form->setContentsMargins(20, 18, 20, 18);
     form->setHorizontalSpacing(16);
     form->setVerticalSpacing(8);
-    masterCombo = new QComboBox;
-    serviceCombo = new QComboBox;
-    dateEdit = new QDateEdit(QDate::currentDate());
+    masterCombo = makeQt<QComboBox>();
+    serviceCombo = makeQt<QComboBox>();
+    dateEdit = makeQt<QDateEdit>(QDate::currentDate());
     dateEdit->setCalendarPopup(true);
     dateEdit->setDisplayFormat("dd.MM.yyyy");
     dateEdit->setMinimumDate(QDate::currentDate());
@@ -111,14 +109,14 @@ QWidget* BookingPanel::buildManualTab() {
     layout->addWidget(card);
 
     QFrame* slotsCard = makeCard();
-    QVBoxLayout* slotsOuter = new QVBoxLayout(slotsCard);
+    auto* slotsOuter = new QVBoxLayout(slotsCard);
     slotsOuter->setContentsMargins(20, 18, 20, 18);
     slotsOuter->setSpacing(10);
     slotsOuter->addWidget(makeLabel(QString::fromUtf8("Свободное время"), "sectionTitle"));
     slotsHint = makeLabel(QString(), "muted");
     slotsHint->setWordWrap(true);
     slotsOuter->addWidget(slotsHint);
-    slotsHost = new QWidget;
+    slotsHost = makeQt<QWidget>();
     slotsLayout = new QGridLayout(slotsHost);
     slotsLayout->setContentsMargins(0, 0, 0, 0);
     slotsLayout->setSpacing(8);
@@ -138,23 +136,23 @@ QWidget* BookingPanel::buildManualTab() {
 }
 
 QWidget* BookingPanel::buildSmartTab() {
-    QWidget* page = new QWidget;
-    QVBoxLayout* layout = new QVBoxLayout(page);
+    auto* page = makeQt<QWidget>();
+    auto* layout = new QVBoxLayout(page);
     layout->setContentsMargins(0, 14, 0, 0);
     layout->setSpacing(14);
 
     QFrame* card = makeCard();
-    QGridLayout* form = new QGridLayout(card);
+    auto* form = new QGridLayout(card);
     form->setContentsMargins(20, 18, 20, 18);
     form->setHorizontalSpacing(16);
     form->setVerticalSpacing(8);
-    smartService = new QComboBox;
-    smartMaster = new QComboBox;
-    daysSpin = new QSpinBox;
+    smartService = makeQt<QComboBox>();
+    smartMaster = makeQt<QComboBox>();
+    daysSpin = makeQt<QSpinBox>();
     daysSpin->setRange(1, MAX_SEARCH_DAYS);
     daysSpin->setValue(7);
     daysSpin->setSuffix(QString::fromUtf8(" дн."));
-    hourSpin = new QSpinBox;
+    hourSpin = makeQt<QSpinBox>();
     hourSpin->setRange(-1, 23);
     hourSpin->setValue(-1);
     hourSpin->setSpecialValueText(QString::fromUtf8("Любое"));
@@ -183,7 +181,7 @@ QWidget* BookingPanel::buildSmartTab() {
     connect(findButton, &QPushButton::clicked, this, &BookingPanel::onFind);
     layout->addWidget(card);
 
-    QWidget* results = new QWidget;
+    auto* results = makeQt<QWidget>();
     resultsLayout = new QVBoxLayout(results);
     resultsLayout->setContentsMargins(0, 0, 0, 0);
     resultsLayout->setSpacing(10);
@@ -193,7 +191,7 @@ QWidget* BookingPanel::buildSmartTab() {
     return page;
 }
 
-void BookingPanel::selectComboById(QComboBox* combo, int id) {
+void BookingPanel::selectComboById(QComboBox* combo, int id) const {
     for (int i = 0; i < combo->count(); ++i) {
         if (combo->itemData(i).toInt() == id) {
             combo->setCurrentIndex(i);
@@ -221,8 +219,7 @@ std::shared_ptr<Service> BookingPanel::currentService() const {
 
 void BookingPanel::populateClients() {
     int keep = -1;
-    std::shared_ptr<Client> selected = currentClient();
-    if (selected) keep = selected->getId();
+    if (const std::shared_ptr<Client> selected = currentClient(); selected) keep = selected->getId();
     clientCombo->clear();
     for (const auto& client : shop().getClients()) {
         QString text = qs(client->getName()) + "  —  " + qs(client->getPhone());
@@ -250,8 +247,7 @@ void BookingPanel::populateMasters(QComboBox* combo, bool includeAny) {
 void BookingPanel::populateManualServices() {
     int keep = serviceCombo->currentIndex() >= 0 ? serviceCombo->currentData().toInt() : -1;
     serviceCombo->clear();
-    std::shared_ptr<Master> master = currentMaster();
-    if (master) {
+    if (const std::shared_ptr<Master> master = currentMaster(); master) {
         for (const auto& offer : master->getOffers()) {
             std::shared_ptr<Service> service = offer->getService();
             serviceCombo->addItem(qs(service->getName()) + "  ·  " + money(master->calculatePrice(*service))
@@ -426,7 +422,7 @@ void BookingPanel::updateSlots() {
     const int columns = 7;
     int preferred = -1;
     for (int i = 0; i < static_cast<int>(times.size()); ++i) {
-        QPushButton* chip = new QPushButton(formatClock(times[i].minuteOfDay()));
+        auto* chip = makeQt<QPushButton>(formatClock(times[i].minuteOfDay()));
         chip->setObjectName("chip");
         chip->setCheckable(true);
         chip->setCursor(Qt::PointingHandCursor);
@@ -454,9 +450,10 @@ void BookingPanel::finishBooking(const std::shared_ptr<Appointment>& appointment
         .arg(qs(appointment->getClient()->getName()), qs(appointment->getService()->getName()),
             qs(appointment->getMaster()->getName()), formatDayTime(appointment->getStart()),
             money(appointment->getPrice()));
-    int discount = appointment->getClient()->getDiscountPercent();
-    if (discount > 0) text += QString::fromUtf8("\nСкидка %1% будет применена при оплате.").arg(discount);
-    showInfo(this, QString::fromUtf8("Запись создана"), text);
+    if (int discount = appointment->getClient()->getDiscountPercent(); discount > 0) {
+        text += QString::fromUtf8("\nСкидка %1% будет применена при оплате.").arg(discount);
+    }
+    showSuccess(this, QString::fromUtf8("Запись создана"), text);
     emit booked();
 }
 
@@ -479,7 +476,7 @@ void BookingPanel::onBook() {
         updateSlots();
         finishBooking(appointment);
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop());
         updateSlots();
     }
@@ -528,7 +525,7 @@ void BookingPanel::onFind() {
         }
         showOptions();
     }
-    catch (...) {
+    catch (const std::exception&) {
         clearOptions();
         showError(this, shop());
     }
@@ -564,9 +561,9 @@ void BookingPanel::showOptions() {
             resultsLayout->addWidget(makeLabel(QString::fromUtf8("Также можно записаться к другим мастерам"), "sectionTitle"));
         }
         const SlotOption& option = options[i];
-        QFrame* card = new QFrame;
+        auto* card = makeQt<QFrame>();
         card->setObjectName("optionCard");
-        QHBoxLayout* row = new QHBoxLayout(card);
+        auto* row = new QHBoxLayout(card);
         row->setContentsMargins(18, 14, 18, 14);
         row->setSpacing(16);
 
@@ -575,28 +572,28 @@ void BookingPanel::showOptions() {
         rank->setAlignment(Qt::AlignCenter);
         row->addWidget(rank);
 
-        QVBoxLayout* info = new QVBoxLayout;
+        auto* info = makeQt<QVBoxLayout>();
         info->setSpacing(2);
         info->addWidget(makeLabel(fullDayTitle(option.start) + "  ·  " + formatClock(option.start.minuteOfDay()),
             "sectionTitle"));
         info->addWidget(makeLabel(qs(option.master->getName()) + "  ·  " + levelText(option.master->classify())
-            + QString::fromUtf8("  ·  ★ ") + QString::number(option.master->getRating(), 'f', 1), "muted"));
+            + QString::fromUtf8("  ·  ") + ratingShort(context->shop(), *option.master), "muted"));
         row->addLayout(info, 1);
 
-        QVBoxLayout* priceBox = new QVBoxLayout;
+        auto* priceBox = makeQt<QVBoxLayout>();
         priceBox->setSpacing(2);
         priceBox->addWidget(makeLabel(QString::fromUtf8("ЦЕНА"), "statTitle"));
         priceBox->addWidget(makeLabel(money(option.price), "infoValue"));
         row->addLayout(priceBox);
 
-        QVBoxLayout* scoreBox = new QVBoxLayout;
+        auto* scoreBox = makeQt<QVBoxLayout>();
         scoreBox->setSpacing(4);
-        QHBoxLayout* scoreLine = new QHBoxLayout;
+        auto* scoreLine = makeQt<QHBoxLayout>();
         scoreLine->addWidget(makeLabel(QString::fromUtf8("ОЦЕНКА"), "statTitle"));
         scoreLine->addStretch(1);
         scoreLine->addWidget(makeLabel(QString::number(option.score), "scoreValue"));
         scoreBox->addLayout(scoreLine);
-        QProgressBar* bar = new QProgressBar;
+        auto* bar = makeQt<QProgressBar>();
         bar->setRange(0, 100);
         bar->setValue(option.score);
         bar->setTextVisible(false);
@@ -631,19 +628,19 @@ void BookingPanel::onOptionChosen(int index) {
         updateSlots();
         finishBooking(appointment);
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop());
     }
 }
 
-NewBookingDialog::NewBookingDialog(AppContext* contextValue, QWidget* parent) : QDialog(parent) {
+NewBookingDialog::NewBookingDialog(AppContext* contextValue, QWidget* parent)
+    : QDialog(parent), panel(makeQt<BookingPanel>(contextValue, true)) {
     setWindowTitle(QString::fromUtf8("Новая запись"));
     resize(900, 720);
-    QVBoxLayout* root = new QVBoxLayout(this);
+    auto* root = new QVBoxLayout(this);
     root->setContentsMargins(26, 22, 18, 20);
     root->setSpacing(12);
     root->addWidget(makeLabel(QString::fromUtf8("Новая запись"), "loginTitle"));
-    panel = new BookingPanel(contextValue, true);
     root->addWidget(panel, 1);
     connect(panel, &BookingPanel::booked, this, &QDialog::accept);
 }
@@ -654,10 +651,10 @@ void NewBookingDialog::presetSlot(int masterId, const QDate& date, int minuteOfD
     panel->presetSlot(masterId, date, minuteOfDay);
 }
 
-BookingPage::BookingPage(AppContext* contextValue, QWidget* parent) : PageBase(contextValue, parent) {
-    QVBoxLayout* root = new QVBoxLayout(this);
+BookingPage::BookingPage(AppContext* contextValue, QWidget* parent)
+    : PageBase(contextValue, parent), panel(makeQt<BookingPanel>(contextValue, false)) {
+    auto* root = new QVBoxLayout(this);
     root->setContentsMargins(28, 20, 20, 20);
-    panel = new BookingPanel(contextValue, false);
     root->addWidget(panel);
     connect(panel, &BookingPanel::booked, this, &BookingPage::onBooked);
 }

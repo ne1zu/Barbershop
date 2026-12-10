@@ -4,7 +4,6 @@
 #include <system_error>
 #include <QApplication>
 #include <QLocale>
-#include <QMessageBox>
 #include <QTimer>
 #include "AppContext.h"
 #include "LoginDialog.h"
@@ -19,10 +18,10 @@
 
 class GuardedApplication : public QApplication {
 private:
-    Barbershop* shopPointer;
+    Barbershop* shopPointer = nullptr;
 
 public:
-    GuardedApplication(int& argc, char** argv) : QApplication(argc, argv), shopPointer(nullptr) {}
+    GuardedApplication(int& argc, char** argv) : QApplication(argc, argv) {}
 
     void setShop(Barbershop* shop) { shopPointer = shop; }
 
@@ -55,7 +54,7 @@ namespace {
             std::filesystem::remove(brokenPath, error);
             std::filesystem::rename(STATE_FILE_NAME, brokenPath, error);
             fillDemoData(shop);
-            QMessageBox::information(nullptr, QString::fromUtf8("Запуск с демо-данными"),
+            showWarning(nullptr, QString::fromUtf8("Запуск с демо-данными"),
                 QString::fromUtf8("Файл %1 не удалось прочитать, поэтому программа запущена с демо-данными.\n\n"
                     "Повреждённый файл сохранён как %1.broken, дальше данные будут сохраняться автоматически в новый файл.")
                 .arg(STATE_FILE_NAME));

@@ -12,6 +12,7 @@
 #include "service.h"
 #include "appointment.h"
 #include "payment.h"
+#include "review.h"
 #include "datetime.h"
 #include "collection.h"
 #include "logger.h"
@@ -27,6 +28,7 @@ private:
     Collection<Service> services;
     Collection<Appointment> appointments;
     Collection<Payment> payments;
+    Collection<Review> reviews;
 
     std::shared_ptr<Logger> journal;
     mutable std::deque<std::string> recentEvents;
@@ -34,6 +36,7 @@ private:
     bool isLoginTaken(std::string_view login) const;
     std::shared_ptr<Appointment> findConflict(const Master* master, const Client* client,
         const DateTime& start, int duration, const Appointment* ignored) const;
+    void updateRating(const std::shared_ptr<Master>& master);
     void checkAvailability(const Master& master, const Client& client, const DateTime& start,
         int duration, const Appointment* ignored) const;
 
@@ -51,6 +54,8 @@ public:
     const Collection<Service>& getServices() const;
     const Collection<Appointment>& getAppointments() const;
     const Collection<Payment>& getPayments() const;
+    const Collection<Review>& getReviews() const;
+    std::vector<std::shared_ptr<Review>> getMasterReviews(const Master& master) const;
     std::vector<std::shared_ptr<Person>> getAllPeople() const;
 
     void setJournal(const std::string& filename);
@@ -59,6 +64,8 @@ public:
     void replaceContent(Barbershop&& other);
     void restoreAppointment(std::shared_ptr<Appointment> appointment);
     void restorePayment(std::shared_ptr<Payment> payment);
+    void restoreReview(std::shared_ptr<Review> review);
+    void recalculateRatings();
 
     Barbershop& operator+=(std::shared_ptr<Client> client);
     Barbershop& operator+=(std::shared_ptr<Master> master);
@@ -93,6 +100,10 @@ public:
         int customDuration, std::shared_ptr<Person> actor);
     void removeOffer(std::shared_ptr<Master> master, std::shared_ptr<Service> service,
         std::shared_ptr<Person> actor);
+
+    std::shared_ptr<Review> addReview(std::shared_ptr<Appointment> appointment, int rating,
+        std::string_view comment, std::shared_ptr<Person> actor);
+    void removeReview(std::shared_ptr<Review> review, std::shared_ptr<Person> actor);
 
     void banClient(std::shared_ptr<Client> client, std::string_view reason, std::shared_ptr<Person> actor);
     void unbanClient(std::shared_ptr<Client> client, std::shared_ptr<Person> actor);

@@ -9,7 +9,7 @@ std::string paymentMethodToString(PaymentMethod method) {
     return method == PaymentMethod::Cash ? "Cash" : "Card";
 }
 
-bool parsePaymentMethod(const std::string& text, PaymentMethod& method) {
+bool parsePaymentMethod(std::string_view text, PaymentMethod& method) {
     if (text == "Cash") method = PaymentMethod::Cash;
     else if (text == "Card") method = PaymentMethod::Card;
     else return false;
@@ -50,7 +50,8 @@ void Payment::printInfo(std::ostream& os) const {
         << " | " << formatMoney(amount) << " | " << paymentMethodToString(method);
 }
 
-std::ostream& operator<<(std::ostream& os, const Payment& payment) {
+std::ostream& Payment::writeTo(std::ostream& os) const {
+    const Payment& payment = *this;
     const Appointment& visit = *payment.appointment;
     os << "========== ЧЕК №" << payment.id << " ==========\n";
     os << "Дата:     " << payment.paidAt << "\n";

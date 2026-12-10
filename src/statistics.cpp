@@ -1,5 +1,6 @@
 #include "statistics.h"
 #include <algorithm>
+#include <cmath>
 #include <numeric>
 #include <set>
 #include "predicates.h"
@@ -32,7 +33,7 @@ namespace {
         std::for_each(payments.begin(), payments.end(), [&stats](const std::shared_ptr<Payment>& payment) {
             stats.revenueByMaster[payment->getAppointment()->getMaster()->getName()] += payment->getAmount();
         });
-        std::map<std::string, double>::const_iterator best = std::max_element(stats.revenueByMaster.begin(),
+        auto best = std::max_element(stats.revenueByMaster.begin(),
             stats.revenueByMaster.end(), isGreaterRevenue);
         stats.topMaster = best->first;
         stats.topMasterRevenue = best->second;
@@ -55,7 +56,7 @@ namespace {
         stats.servedClients = static_cast<int>(servedIds.size());
         if (stats.visitsByService.empty()) return;
 
-        std::map<std::string, int>::const_iterator best = std::max_element(stats.visitsByService.begin(),
+        auto best = std::max_element(stats.visitsByService.begin(),
             stats.visitsByService.end(), isGreaterCount);
         stats.topService = best->first;
         stats.topServiceVisits = best->second;
@@ -70,6 +71,15 @@ namespace {
             stats.clientsByLevel[client->classify()]++;
         });
     }
+
+    void fillReviewStatistics(const Barbershop& shop, ShopStatistics& stats) {
+        const Collection<Review>& reviews = shop.getReviews();
+        stats.reviewsCount = reviews.getCount();
+        if (reviews.isEmpty()) return;
+        double sum = std::accumulate(reviews.begin(), reviews.end(), 0.0,
+            [](double total, const std::shared_ptr<Review>& review) { return total + review->getRating(); });
+        stats.averageRating = std::round(sum / stats.reviewsCount * 10.0) / 10.0;
+    }
 }
 
 ShopStatistics calculateStatistics(const Barbershop& shop) {
@@ -77,6 +87,7 @@ ShopStatistics calculateStatistics(const Barbershop& shop) {
     fillPaymentStatistics(shop, stats);
     fillAppointmentStatistics(shop, stats);
     fillClientStatistics(shop, stats);
+    fillReviewStatistics(shop, stats);
     return stats;
 }
 
@@ -102,5 +113,7 @@ MasterStatistics calculateMasterStatistics(const Barbershop& shop, const Master&
         if (item->getStatus() == AppointmentStatus::Arrived) clientIds.insert(item->getClient()->getId());
     });
     stats.uniqueClients = static_cast<int>(clientIds.size());
+    stats.reviewsCount = static_cast<int>(shop.getMasterReviews(master).size());
+    stats.averageRating = master.getRating();
     return stats;
 }

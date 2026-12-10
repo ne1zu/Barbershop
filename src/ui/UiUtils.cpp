@@ -1,5 +1,8 @@
 #include "UiUtils.h"
+#include "QtOwnership.h"
+#include <array>
 #include <algorithm>
+#include <cmath>
 #include <QBoxLayout>
 #include <QComboBox>
 #include <QFontMetrics>
@@ -8,12 +11,103 @@
 #include <QLabel>
 #include <QLayout>
 #include <QPainter>
+#include <QPainterPath>
+#include <QPolygonF>
 #include <QStyledItemDelegate>
 #include <QApplication>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QStyle>
 #include <QTableWidget>
+#include "config.h"
+
+namespace {
+    QPolygonF regularPolygon(const QPointF& center, double radius, int sides, double startAngleDegrees) {
+        QPolygonF polygon;
+        for (int i = 0; i < sides; ++i) {
+            const double angle = (startAngleDegrees + 360.0 * i / sides) * 3.14159265358979323846 / 180.0;
+            polygon << QPointF(center.x() + radius * std::cos(angle), center.y() + radius * std::sin(angle));
+        }
+        return polygon;
+    }
+}
+
+QPixmap dialogPixmap(DialogKind kind) {
+    const int size = 56;
+    QPixmap pixmap(size * 2, size * 2);
+    pixmap.setDevicePixelRatio(2.0);
+    pixmap.fill(Qt::transparent);
+    QPainter p(&pixmap);
+    p.setRenderHint(QPainter::Antialiasing);
+
+    const QPointF center(28, 28);
+    QColor color("#e6c9a2");
+    QColor background("#2a2520");
+    QPainterPath shape;
+
+    if (kind == DialogKind::Error) {
+        color = QColor("#ef6b70");
+        background = QColor("#2a1517");
+        shape.addPolygon(regularPolygon(center, 24, 8, -67.5));
+    }
+    else if (kind == DialogKind::Warning) {
+        color = QColor("#e8b04a");
+        background = QColor("#2a2111");
+        shape.addPolygon(regularPolygon(center, 25, 4, -90));
+    }
+    else if (kind == DialogKind::Info) {
+        color = QColor("#6aa8f0");
+        background = QColor("#14212e");
+        shape.addPolygon(regularPolygon(center, 25, 6, -90));
+    }
+    else if (kind == DialogKind::Success) {
+        color = QColor("#46c28e");
+        background = QColor("#11261d");
+        shape.addRoundedRect(QRectF(5, 5, 46, 46), 14, 14);
+    }
+    else {
+        shape.addRoundedRect(QRectF(5, 5, 46, 38), 12, 12);
+        shape.moveTo(14, 42);
+        shape.lineTo(12, 52);
+        shape.lineTo(25, 43);
+        shape.closeSubpath();
+    }
+
+    QPen outline(color, 2.6);
+    outline.setJoinStyle(Qt::RoundJoin);
+    p.setPen(outline);
+    p.setBrush(background);
+    p.drawPath(shape);
+
+    QPen glyph(color, 3.6);
+    glyph.setCapStyle(Qt::RoundCap);
+    glyph.setJoinStyle(Qt::RoundJoin);
+    p.setPen(glyph);
+
+    if (kind == DialogKind::Error) {
+        p.drawLine(QPointF(20, 20), QPointF(36, 36));
+        p.drawLine(QPointF(36, 20), QPointF(20, 36));
+    }
+    else if (kind == DialogKind::Warning) {
+        p.drawLine(QPointF(28, 17), QPointF(28, 31));
+        p.drawPoint(QPointF(28, 39));
+    }
+    else if (kind == DialogKind::Info) {
+        p.drawPoint(QPointF(28, 18));
+        p.drawLine(QPointF(28, 26), QPointF(28, 38));
+    }
+    else if (kind == DialogKind::Success) {
+        p.drawPolyline(QPolygonF({ QPointF(17, 29), QPointF(25, 37), QPointF(39, 20) }));
+    }
+    else {
+        QFont font = p.font();
+        font.setPixelSize(26);
+        font.setBold(true);
+        p.setFont(font);
+        p.drawText(QRectF(5, 5, 46, 38), Qt::AlignCenter, QStringLiteral("?"));
+    }
+    return pixmap;
+}
 
 QString qs(const std::string& text) { return QString::fromStdString(text); }
 std::string ss(const QString& text) { return text.toStdString(); }
@@ -90,13 +184,13 @@ QString paymentMethodText(PaymentMethod method) {
 }
 
 QString weekdayName(int dayOfWeek) {
-    const char* const names[] = { "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье" };
+    static constexpr std::array<const char*, 7> names = { "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье" };
     if (dayOfWeek < 0 || dayOfWeek > 6) return QString();
     return QString::fromUtf8(names[dayOfWeek]);
 }
 
 QString weekdayShort(int dayOfWeek) {
-    const char* const names[] = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс" };
+    static constexpr std::array<const char*, 7> names = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс" };
     if (dayOfWeek < 0 || dayOfWeek > 6) return QString();
     return QString::fromUtf8(names[dayOfWeek]);
 }
@@ -174,7 +268,36 @@ std::vector<std::shared_ptr<Appointment>> sortedAppointments(const Barbershop& s
     return result;
 }
 
-void fillClientHistory(QTableWidget* table, const Barbershop& shop, const std::shared_ptr<Client>& client) {
+namespace {
+    QWidget* makeReviewCell(const Barbershop& shop, const std::shared_ptr<Appointment>& appointment,
+        const RateHandler& onRate) {
+        auto* cell = makeQt<QWidget>();
+        auto* layout = new QHBoxLayout(cell);
+        layout->setContentsMargins(8, 0, 8, 0);
+        const bool canBeRated = appointment->isPaid() && appointment->getStatus() == AppointmentStatus::Arrived;
+        if (std::shared_ptr<Review> review = findReviewByAppointment(shop, *appointment); review) {
+            QLabel* stars = makeStars(review->getRating());
+            stars->setToolTip(review->getComment().empty() ? QString::fromUtf8("Без комментария")
+                : qs(review->getComment()));
+            layout->addWidget(stars, 0, Qt::AlignLeft | Qt::AlignVCenter);
+        }
+        else if (canBeRated && onRate) {
+            QPushButton* rate = makeButton(QString::fromUtf8("Оценить"), "primary");
+            rate->setStyleSheet("padding: 5px 16px;");
+            QObject::connect(rate, &QPushButton::clicked, rate, [onRate, appointment]() { onRate(appointment); });
+            layout->addWidget(rate, 0, Qt::AlignLeft | Qt::AlignVCenter);
+        }
+        else {
+            layout->addWidget(makeLabel(canBeRated ? QString::fromUtf8("Без оценки") : QString::fromUtf8("—"),
+                "mutedSmall"), 0, Qt::AlignLeft | Qt::AlignVCenter);
+        }
+        layout->addStretch(1);
+        return cell;
+    }
+}
+
+void fillClientHistory(QTableWidget* table, const Barbershop& shop, const std::shared_ptr<Client>& client,
+    const RateHandler& onRate) {
     table->setRowCount(0);
     const std::vector<std::shared_ptr<Appointment>> all = sortedAppointments(shop);
     for (int i = static_cast<int>(all.size()) - 1; i >= 0; --i) {
@@ -189,8 +312,83 @@ void fillClientHistory(QTableWidget* table, const Barbershop& shop, const std::s
         table->setItem(row, 4, makeItem(money(appointment->getPrice())));
         table->setCellWidget(row, 5, makeBadgeCell(statusText(appointment->getStatus()),
             statusKind(appointment->getStatus())));
+        table->setCellWidget(row, 6, makeReviewCell(shop, appointment, onRate));
     }
     fitTableHeight(table);
+}
+
+std::shared_ptr<Review> findReviewByAppointment(const Barbershop& shop, const Appointment& appointment) {
+    for (const auto& review : shop.getReviews()) {
+        if (review->getAppointment()->getId() == appointment.getId()) return review;
+    }
+    return nullptr;
+}
+
+QString starsText(int rating) {
+    QString text;
+    for (int star = 1; star <= MAX_REVIEW_RATING; ++star) {
+        text += star <= rating ? QString::fromUtf8("★") : QString::fromUtf8("☆");
+    }
+    return text;
+}
+
+QLabel* makeStars(int rating, bool large) {
+    return makeLabel(starsText(rating), large ? "starsLarge" : "stars");
+}
+
+QFrame* makeReviewCard(const std::shared_ptr<Review>& review, QPushButton** removeButton) {
+    auto* card = makeQt<QFrame>();
+    card->setObjectName("reviewCard");
+    auto* box = new QVBoxLayout(card);
+    box->setContentsMargins(16, 12, 16, 12);
+    box->setSpacing(6);
+    auto* head = makeQt<QHBoxLayout>();
+    head->setSpacing(10);
+    head->addWidget(makeStars(review->getRating()));
+    head->addWidget(makeLabel(reviewerName(review->getClient()->getName()), "infoValue"));
+    head->addStretch(1);
+    head->addWidget(makeLabel(formatDay(review->getCreatedAt()), "mutedSmall"));
+    if (removeButton != nullptr) {
+        *removeButton = makeButton(QString::fromUtf8("Удалить"), "danger");
+        (*removeButton)->setStyleSheet("padding: 4px 14px;");
+        head->addWidget(*removeButton);
+    }
+    box->addLayout(head);
+    box->addWidget(makeLabel(qs(review->getAppointment()->getService()->getName()), "mutedSmall"));
+    if (!review->getComment().empty()) {
+        QLabel* text = makeLabel(qs(review->getComment()), "reviewText");
+        text->setWordWrap(true);
+        box->addWidget(text);
+    }
+    return card;
+}
+
+QString reviewsCountText(int count) {
+    const int lastTwo = count % 100;
+    const int last = count % 10;
+    QString word = QString::fromUtf8("отзывов");
+    if (lastTwo < 11 || lastTwo > 14) {
+        if (last == 1) word = QString::fromUtf8("отзыв");
+        else if (last >= 2 && last <= 4) word = QString::fromUtf8("отзыва");
+    }
+    return QString("%1 %2").arg(count).arg(word);
+}
+
+QString ratingSummary(const Barbershop& shop, const Master& master) {
+    const int count = static_cast<int>(shop.getMasterReviews(master).size());
+    if (count == 0) return QString::fromUtf8("Пока нет отзывов");
+    return QString::fromUtf8("★ %1  ·  %2").arg(master.getRating(), 0, 'f', 1).arg(reviewsCountText(count));
+}
+
+QString ratingShort(const Barbershop& shop, const Master& master) {
+    if (shop.getMasterReviews(master).empty()) return QString::fromUtf8("нет оценок");
+    return QString::fromUtf8("★ %1").arg(master.getRating(), 0, 'f', 1);
+}
+
+QString reviewerName(const std::string& fullName) {
+    const QStringList parts = qs(fullName).split(' ', Qt::SkipEmptyParts);
+    if (parts.size() < 2) return qs(fullName);
+    return parts[0] + " " + parts[1].left(1) + ".";
 }
 
 void addSortItems(QComboBox* combo) {
@@ -201,7 +399,7 @@ void addSortItems(QComboBox* combo) {
 }
 
 QLabel* makeLabel(const QString& text, const QString& objectName) {
-    QLabel* label = new QLabel(text);
+    auto* label = makeQt<QLabel>(text);
     if (!objectName.isEmpty()) label->setObjectName(objectName);
     return label;
 }
@@ -229,7 +427,7 @@ void setBadge(QLabel* badge, const QString& text, const QString& kind) {
 }
 
 QLabel* makeBadge(const QString& text, const QString& kind) {
-    QLabel* badge = new QLabel(text);
+    auto* badge = makeQt<QLabel>(text);
     badge->setObjectName("badge");
     badge->setProperty("kind", kind);
     badge->setAlignment(Qt::AlignCenter);
@@ -239,8 +437,8 @@ QLabel* makeBadge(const QString& text, const QString& kind) {
 }
 
 QWidget* makeBadgeCell(const QString& text, const QString& kind) {
-    QWidget* cell = new QWidget;
-    QHBoxLayout* layout = new QHBoxLayout(cell);
+    auto* cell = makeQt<QWidget>();
+    auto* layout = new QHBoxLayout(cell);
     layout->setContentsMargins(8, 0, 8, 0);
     layout->addWidget(makeBadge(text, kind), 0, Qt::AlignLeft | Qt::AlignVCenter);
     layout->addStretch(1);
@@ -248,14 +446,14 @@ QWidget* makeBadgeCell(const QString& text, const QString& kind) {
 }
 
 QPushButton* makeButton(const QString& text, const QString& kind) {
-    QPushButton* button = new QPushButton(text);
+    auto* button = makeQt<QPushButton>(text);
     if (!kind.isEmpty()) button->setProperty("kind", kind);
     button->setCursor(Qt::PointingHandCursor);
     return button;
 }
 
 QFrame* makeCard() {
-    QFrame* card = new QFrame;
+    auto* card = makeQt<QFrame>();
     card->setObjectName("card");
     return card;
 }
@@ -263,7 +461,7 @@ QFrame* makeCard() {
 QFrame* makeStatCard(const QString& title, const QString& value, const QString& hint, bool accent,
     QLabel** valueLabel) {
     QFrame* card = makeCard();
-    QVBoxLayout* layout = new QVBoxLayout(card);
+    auto* layout = new QVBoxLayout(card);
     layout->setContentsMargins(18, 16, 18, 16);
     layout->setSpacing(4);
     layout->addWidget(makeLabel(title.toUpper(), "statTitle"));
@@ -278,15 +476,15 @@ QFrame* makeStatCard(const QString& title, const QString& value, const QString& 
 }
 
 QWidget* makeBarRow(const QString& label, double value, double maxValue, const QString& valueText) {
-    QWidget* row = new QWidget;
-    QHBoxLayout* layout = new QHBoxLayout(row);
+    auto* row = makeQt<QWidget>();
+    auto* layout = new QHBoxLayout(row);
     layout->setContentsMargins(0, 3, 0, 3);
     layout->setSpacing(12);
     QLabel* name = makeLabel(label);
     name->setMinimumWidth(150);
     name->setMaximumWidth(190);
     layout->addWidget(name);
-    QProgressBar* bar = new QProgressBar;
+    auto* bar = makeQt<QProgressBar>();
     bar->setRange(0, 1000);
     bar->setValue(maxValue > 0 ? static_cast<int>(value / maxValue * 1000.0) : 0);
     bar->setTextVisible(false);
@@ -299,8 +497,8 @@ QWidget* makeBarRow(const QString& label, double value, double maxValue, const Q
 }
 
 QWidget* makeInfoRow(const QString& key, QLabel** valueLabel) {
-    QWidget* row = new QWidget;
-    QHBoxLayout* layout = new QHBoxLayout(row);
+    auto* row = makeQt<QWidget>();
+    auto* layout = new QHBoxLayout(row);
     layout->setContentsMargins(0, 2, 0, 2);
     QLabel* keyLabel = makeLabel(key, "infoKey");
     keyLabel->setMinimumWidth(96);
@@ -315,7 +513,7 @@ QWidget* makeInfoRow(const QString& key, QLabel** valueLabel) {
 }
 
 QTableWidget* makeTable(const QStringList& headers) {
-    QTableWidget* table = new QTableWidget;
+    auto* table = makeQt<QTableWidget>();
     table->setColumnCount(headers.size());
     QStringList upper;
     for (const QString& header : headers) upper << header.toUpper();
@@ -406,7 +604,7 @@ void setBadgeItem(QTableWidget* table, int row, int column, const QString& text,
 }
 
 QTableWidgetItem* makeItem(const QString& text, bool alignRight) {
-    QTableWidgetItem* item = new QTableWidgetItem(text);
+    auto* item = makeQt<QTableWidgetItem>(text);
     item->setTextAlignment((alignRight ? Qt::AlignRight : Qt::AlignLeft) | Qt::AlignVCenter);
     return item;
 }
@@ -495,6 +693,15 @@ namespace {
             p.drawRoundedRect(QRectF(4, 2.5, 12, 15), 2, 2);
             p.drawLine(QPointF(7.5, 7), QPointF(12.5, 7));
             p.drawLine(QPointF(7.5, 10.5), QPointF(12.5, 10.5));
+        }
+        else if (name == "star") {
+            QPolygonF star;
+            for (int i = 0; i < 10; ++i) {
+                const double angle = (-90.0 + 36.0 * i) * 3.14159265358979323846 / 180.0;
+                const double radius = i % 2 == 0 ? 7.6 : 3.4;
+                star << QPointF(10 + radius * std::cos(angle), 10.5 + radius * std::sin(angle));
+            }
+            p.drawPolygon(star);
         }
         else if (name == "plus") {
             p.drawLine(QPointF(10, 4), QPointF(10, 16));

@@ -1,4 +1,5 @@
 #include "MyAppointmentsPage.h"
+#include "QtOwnership.h"
 #include <array>
 #include <QComboBox>
 #include <QHBoxLayout>
@@ -11,8 +12,9 @@
 #include "UiUtils.h"
 #include "config.h"
 
-MyAppointmentsPage::MyAppointmentsPage(AppContext* contextValue, QWidget* parent) : PageBase(contextValue, parent) {
-    QVBoxLayout* root = new QVBoxLayout(this);
+MyAppointmentsPage::MyAppointmentsPage(AppContext* contextValue, QWidget* parent)
+    : PageBase(contextValue, parent), sortCombo(makeQt<QComboBox>()) {
+    auto* root = new QVBoxLayout(this);
     root->setContentsMargins(28, 20, 28, 24);
     root->setSpacing(14);
 
@@ -21,9 +23,8 @@ MyAppointmentsPage::MyAppointmentsPage(AppContext* contextValue, QWidget* parent
     hint->setWordWrap(true);
     root->addWidget(hint);
 
-    QHBoxLayout* sortRow = new QHBoxLayout;
+    auto* sortRow = makeQt<QHBoxLayout>();
     sortRow->addWidget(makeLabel(QString::fromUtf8("Сортировка:"), "muted"));
-    sortCombo = new QComboBox;
     sortCombo->setMinimumWidth(280);
     addSortItems(sortCombo);
     sortRow->addWidget(sortCombo);
@@ -42,7 +43,7 @@ MyAppointmentsPage::MyAppointmentsPage(AppContext* contextValue, QWidget* parent
     emptyLabel->setAlignment(Qt::AlignCenter);
     root->addWidget(emptyLabel, 1);
 
-    QHBoxLayout* buttons = new QHBoxLayout;
+    auto* buttons = makeQt<QHBoxLayout>();
     buttons->setSpacing(10);
     rescheduleButton = makeButton(QString::fromUtf8("Перенести"), "ghost");
     cancelButton = makeButton(QString::fromUtf8("Отменить запись"), "danger");

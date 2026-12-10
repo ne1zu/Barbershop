@@ -1,5 +1,9 @@
 #include "demo_data.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 #include "exceptions/exceptions.h"
@@ -23,7 +27,7 @@ namespace {
         const std::shared_ptr<Client>& client, const std::shared_ptr<Master>& master,
         const std::shared_ptr<Service>& service, int daysAgo) {
         DateTime day = workingDay(*master, DateTime::now().addDays(-daysAgo), -1);
-        std::shared_ptr<Appointment> appointment =
+        auto appointment =
             std::make_shared<Appointment>(client, master, service, day.withMinuteOfDay(11 * 60));
         shop += appointment;
         setDemoCreated(appointment);
@@ -34,7 +38,7 @@ namespace {
     std::shared_ptr<Appointment> addFutureAppointment(Barbershop& shop, const std::shared_ptr<Client>& client,
         const std::shared_ptr<Master>& master, const std::shared_ptr<Service>& service, int daysAhead, int hour) {
         DateTime day = workingDay(*master, DateTime::now().addDays(daysAhead), 1);
-        std::shared_ptr<Appointment> appointment =
+        auto appointment =
             std::make_shared<Appointment>(client, master, service, day.withMinuteOfDay(hour * 60));
         shop += appointment;
         setDemoCreated(appointment);
@@ -56,7 +60,7 @@ namespace {
     std::shared_ptr<Appointment> tryAdd(Barbershop& shop, const std::shared_ptr<Client>& client,
         const std::shared_ptr<Master>& master, const std::shared_ptr<Service>& service, const DateTime& start) {
         try {
-            std::shared_ptr<Appointment> appointment = std::make_shared<Appointment>(client, master, service, start);
+            auto appointment = std::make_shared<Appointment>(client, master, service, start);
             shop += appointment;
             setDemoCreated(appointment);
             return appointment;
@@ -126,8 +130,8 @@ namespace {
             int length = service->getLength();
             if (minute + length > master->getWorkEnd()) break;
             DateTime start = day.withMinuteOfDay(minute);
-            std::shared_ptr<Appointment> appointment = tryAdd(shop, pickClient(clients, rng), master, service, start);
-            if (appointment) {
+            if (auto appointment = tryAdd(shop, pickClient(clients, rng), master, service, start);
+            appointment) {
                 length = appointment->getDuration();
                 settleAppointment(shop, owner, appointment, now, dayOffset, rng);
             }
@@ -144,37 +148,128 @@ namespace {
             }
         }
     }
+
+    template <std::size_t Count>
+    const char* pickPhrase(const std::array<const char*, Count>& phrases, Rng& rng) {
+        return phrases[static_cast<std::size_t>(rng.next(static_cast<int>(Count)))];
+    }
+
+    int demoRatingFor(double target, Rng& rng) {
+        const double poorShare = 0.01;
+        const double averageShare = std::max(0.0, 4.9 - target) * 0.12;
+        const double fiveShare = std::min(1.0 - averageShare - poorShare,
+            std::max(0.0, target - 4.0 + averageShare + 2.0 * poorShare));
+        const int roll = rng.next(1000);
+        if (roll < static_cast<int>(poorShare * 1000)) return 2;
+        if (roll < static_cast<int>((poorShare + averageShare) * 1000)) return 3;
+        return roll < static_cast<int>((poorShare + averageShare + fiveShare) * 1000) ? 5 : 4;
+    }
+
+    std::string demoCommentFor(int rating, Rng& rng) {
+        static const std::array<const char*, 12> excellent = { "Отличная стрижка, ровно то, что просил. Приду ещё.",
+            "Мастер всё объяснил и подобрал форму под мой тип лица. Очень доволен.",
+            "Быстро, аккуратно и без лишних разговоров. Спасибо!",
+            "Лучший барбер, у которого я стригался. Записался на следующий раз.",
+            "Борода выглядит идеально, спасибо за советы по уходу.",
+            "Уютная атмосфера, кофе и вежливый мастер. Рекомендую.",
+            "Стрижка держит форму уже три недели, приятно удивлён.",
+            "Привёл сына, мастер нашёл подход к ребёнку. Остались довольны.",
+            "Всё чётко: пришёл вовремя, ушёл довольным.",
+            "Классно сделали укладку, весь день слушал комплименты.",
+            "Очень внимательный к деталям, фейд получился идеальный.",
+            "Горячее полотенце — просто сказка. Обязательно вернусь." };
+        static const std::array<const char*, 8> good = { "Хорошая стрижка, немного пришлось подождать начала.",
+            "В целом всё понравилось, но хотелось бы чуть короче по бокам.",
+            "Работой доволен, цена чуть выше, чем в соседних местах.",
+            "Аккуратно и профессионально, на пятёрку не хватило мелочей.",
+            "Приятный мастер, результат хороший. Приду снова.",
+            "Стрижка отличная, только укладку объяснили слишком быстро.",
+            "Всё хорошо, но в зале было немного шумно.",
+            "Нормально и качественно, вопросов нет." };
+        static const std::array<const char*, 6> average = { "Стрижка нормальная, но ожидал большего за эту цену.",
+            "Мастер опоздал на десять минут, результат средний.",
+            "В целом нормально, но дома пришлось поправлять.",
+            "Не совсем то, о чём договаривались, но терпимо.",
+            "Обычная стрижка, ничего особенного.",
+            "Долго делали, результат на троечку." };
+        static const std::array<const char*, 3> poor = { "Попросил короче, получилось почти как раньше. Расстроен.",
+            "Пришлось долго ждать, а стрижка получилась неровной.",
+            "Не услышали пожелания, результат не понравился." };
+        if (rng.next(100) < 18) return "";
+        if (rating >= 5) return pickPhrase(excellent, rng);
+        if (rating == 4) return pickPhrase(good, rng);
+        if (rating == 3) return pickPhrase(average, rng);
+        return pickPhrase(poor, rng);
+    }
+
+    std::set<int> latestVisitsOf(const Barbershop& shop, const std::shared_ptr<Client>& client, std::size_t count) {
+        std::vector<std::shared_ptr<Appointment>> visits;
+        for (const auto& appointment : shop.getAppointments()) {
+            if (appointment->isPaid() && *appointment->getClient() == *client) visits.push_back(appointment);
+        }
+        std::sort(visits.begin(), visits.end(), [](const std::shared_ptr<Appointment>& first,
+            const std::shared_ptr<Appointment>& second) { return first->getStart() > second->getStart(); });
+        std::set<int> result;
+        for (std::size_t i = 0; i < visits.size() && i < count; ++i) result.insert(visits[i]->getId());
+        return result;
+    }
+
+    void addDemoReviews(Barbershop& shop, const std::vector<std::shared_ptr<Client>>& testClients) {
+        const int untouchedVisits = 3;
+        std::set<int> withoutReview;
+        for (const auto& client : testClients) {
+            std::set<int> latest = latestVisitsOf(shop, client, untouchedVisits);
+            withoutReview.insert(latest.begin(), latest.end());
+        }
+        Rng rng(20261209u);
+        const DateTime now = DateTime::now();
+        std::vector<std::pair<int, double>> targets;
+        for (const auto& master : shop.getMasters()) targets.emplace_back(master->getId(), master->getRating());
+        for (const auto& appointment : shop.getAppointments()) {
+            if (!appointment->isPaid() || withoutReview.count(appointment->getId()) > 0) continue;
+            if (rng.next(100) >= 70) continue;
+            double target = 4.5;
+            for (const auto& entry : targets) {
+                if (entry.first == appointment->getMaster()->getId()) target = entry.second;
+            }
+            const int rating = demoRatingFor(target, rng);
+            DateTime createdAt = appointment->getEnd().addMinutes(30 + rng.next(36 * 60));
+            if (createdAt.toMinutes() > now.toMinutes()) createdAt = now.addMinutes(-rng.next(120));
+            shop.restoreReview(std::make_shared<Review>(appointment, rating, demoCommentFor(rating, rng), createdAt));
+        }
+        shop.recalculateRatings();
+    }
 }
 
 void fillDemoData(Barbershop& shop) {
-    std::shared_ptr<Administrator> owner =
+    auto owner =
         std::make_shared<Administrator>("Ольга Иванова", "+375291230000", "admin", "admin123", "Владелец");
     shop += owner;
 
-    std::shared_ptr<Service> haircut = std::make_shared<Service>("Стрижка", 25.0, 45);
-    std::shared_ptr<Service> beard = std::make_shared<Service>("Стрижка бороды", 15.0, 30);
-    std::shared_ptr<Service> combo = std::make_shared<Service>("Стрижка и борода", 35.0, 75);
-    std::shared_ptr<Service> kids = std::make_shared<Service>("Детская стрижка", 18.0, 30);
-    std::shared_ptr<Service> shave = std::make_shared<Service>("Бритьё горячим полотенцем", 28.0, 45);
-    std::shared_ptr<Service> coloring = std::make_shared<Service>("Окрашивание волос", 45.0, 90);
+    auto haircut = std::make_shared<Service>("Стрижка", 25.0, 45);
+    auto beard = std::make_shared<Service>("Стрижка бороды", 15.0, 30);
+    auto combo = std::make_shared<Service>("Стрижка и борода", 35.0, 75);
+    auto kids = std::make_shared<Service>("Детская стрижка", 18.0, 30);
+    auto shave = std::make_shared<Service>("Бритьё горячим полотенцем", 28.0, 45);
+    auto coloring = std::make_shared<Service>("Окрашивание волос", 45.0, 90);
     shop += haircut;
     shop += beard;
     shop += combo;
     shop += kids;
     shop += shave;
     shop += coloring;
-    std::shared_ptr<Service> headShave = std::make_shared<Service>("Бритьё головы", 22.0, 30);
-    std::shared_ptr<Service> styling = std::make_shared<Service>("Укладка", 20.0, 30);
-    std::shared_ptr<Service> faceCare = std::make_shared<Service>("Уход за бородой и лицом", 30.0, 45);
+    auto headShave = std::make_shared<Service>("Бритьё головы", 22.0, 30);
+    auto styling = std::make_shared<Service>("Укладка", 20.0, 30);
+    auto faceCare = std::make_shared<Service>("Уход за бородой и лицом", 30.0, 45);
     shop += headShave;
     shop += styling;
     shop += faceCare;
     std::vector<std::shared_ptr<Service>> allServices = { haircut, beard, combo, kids, shave, coloring, headShave,
         styling, faceCare };
 
-    std::shared_ptr<Master> alex = std::make_shared<Master>("Алексей Петров", "+375291230001", "alex", "alex123", 10, 4.9);
-    std::shared_ptr<Master> ivan = std::make_shared<Master>("Иван Сидоров", "+375291230002", "ivan", "ivan123", 5, 4.6);
-    std::shared_ptr<Master> max = std::make_shared<Master>("Максим Орлов", "+375291230003", "max", "max12345", 1, 4.2);
+    auto alex = std::make_shared<Master>("Алексей Петров", "+375291230001", "alex", "alex123", 10, 4.9);
+    auto ivan = std::make_shared<Master>("Иван Сидоров", "+375291230002", "ivan", "ivan123", 5, 4.6);
+    auto max = std::make_shared<Master>("Максим Орлов", "+375291230003", "max", "max12345", 1, 4.2);
     ivan->setWorkHours(9 * 60, 18 * 60);
     ivan->setDayOff(0);
     max->setWorkHours(10 * 60, 19 * 60);
@@ -197,15 +292,15 @@ void fillDemoData(Barbershop& shop) {
     shop += max;
 
     struct MasterSpec { const char* name; const char* phone; const char* login; const char* password; int exp; double rating; int start; int end; int off; };
-    const MasterSpec specs[] = {
+    const std::array<MasterSpec, 5> specs = {{
         { "Артём Волков", "+375291230004", "artem", "artem123", 8, 4.8, 9 * 60, 18 * 60, 6 },
         { "Денис Кравец", "+375291230005", "denis", "denis123", 6, 4.7, 10 * 60, 20 * 60, 0 },
         { "Никита Белов", "+375291230006", "nikita", "nikita123", 3, 4.4, 11 * 60, 20 * 60, 1 },
         { "Роман Миронов", "+375291230007", "roman", "roman123", 12, 4.9, 9 * 60, 19 * 60, 2 },
         { "Кирилл Зайцев", "+375291230008", "kirill", "kirill123", 2, 4.3, 10 * 60, 19 * 60, 3 }
-    };
+    }};
     for (int i = 0; i < 5; ++i) {
-        std::shared_ptr<Master> extra = std::make_shared<Master>(specs[i].name, specs[i].phone, specs[i].login,
+        auto extra = std::make_shared<Master>(specs[i].name, specs[i].phone, specs[i].login,
             specs[i].password, specs[i].exp, specs[i].rating);
         extra->setWorkHours(specs[i].start, specs[i].end);
         extra->setDayOff(specs[i].off);
@@ -224,10 +319,10 @@ void fillDemoData(Barbershop& shop) {
     ivan->setOffer(styling, 0, 0);
     max->setOffer(headShave, 0, 0);
 
-    std::shared_ptr<Client> dmitry = std::make_shared<Client>("Дмитрий Кузнецов", "+375291110001");
-    std::shared_ptr<Client> sergey = std::make_shared<Client>("Сергей Волков", "+375291110002");
-    std::shared_ptr<Client> oleg = std::make_shared<Client>("Олег Смирнов", "+375291110003");
-    std::shared_ptr<Client> pavel = std::make_shared<Client>("Павел Лебедев", "+375291110004");
+    auto dmitry = std::make_shared<Client>("Дмитрий Кузнецов", "+375291110001");
+    auto sergey = std::make_shared<Client>("Сергей Волков", "+375291110002");
+    auto oleg = std::make_shared<Client>("Олег Смирнов", "+375291110003");
+    auto pavel = std::make_shared<Client>("Павел Лебедев", "+375291110004");
     dmitry->setLogin("dmitry");
     sergey->setLogin("sergey");
     oleg->setLogin("oleg");
@@ -238,7 +333,7 @@ void fillDemoData(Barbershop& shop) {
     shop += pavel;
 
     std::vector<std::shared_ptr<Client>> allClients = { dmitry, sergey, oleg, pavel };
-    const char* names[] = { "Андрей Ковалёв", "Михаил Попов", "Владимир Соколов", "Алексей Морозов", "Егор Новиков",
+    const std::array names = { "Андрей Ковалёв", "Михаил Попов", "Владимир Соколов", "Алексей Морозов", "Егор Новиков",
         "Илья Фёдоров", "Константин Егоров", "Максим Павлов", "Антон Семёнов", "Виталий Голубев", "Юрий Виноградов",
         "Станислав Богданов", "Глеб Воробьёв", "Тимур Сафин", "Артур Киселёв", "Вадим Ильин", "Данила Жуков",
         "Руслан Тарасов", "Евгений Беляев", "Николай Комаров", "Игорь Орлов", "Леонид Кудрявцев", "Филипп Гусев",
@@ -249,7 +344,7 @@ void fillDemoData(Barbershop& shop) {
         std::string phone = "+37529111";
         std::string number = std::to_string(5 + i);
         phone += std::string(4 - number.size(), '0') + number;
-        std::shared_ptr<Client> extraClient = std::make_shared<Client>(names[i], phone);
+        auto extraClient = std::make_shared<Client>(names[i], phone);
         shop += extraClient;
         allClients.push_back(extraClient);
     }
@@ -280,4 +375,5 @@ void fillDemoData(Barbershop& shop) {
     shop.banClient(oleg, "Повторные неявки", owner);
 
     addWorkload(shop, owner, allServices, allClients);
+    addDemoReviews(shop, { dmitry, pavel });
 }

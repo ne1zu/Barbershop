@@ -1,12 +1,13 @@
 #include "appointment.h"
+#include <array>
 #include "utils.h"
 #include "exceptions/null_object_exception.h"
 #include "exceptions/invalid_data_exception.h"
 
 int Appointment::counter = 1;
 
-bool parseStatus(const std::string& text, AppointmentStatus& status) {
-    const AppointmentStatus all[] = { AppointmentStatus::Pending, AppointmentStatus::Confirmed,
+bool parseStatus(std::string_view text, AppointmentStatus& status) {
+    constexpr std::array<AppointmentStatus, 5> all = { AppointmentStatus::Pending, AppointmentStatus::Confirmed,
         AppointmentStatus::Arrived, AppointmentStatus::NoShow, AppointmentStatus::Cancelled };
     for (AppointmentStatus candidate : all) {
         if (statusToString(candidate) == text) {
@@ -43,7 +44,7 @@ Appointment::Appointment(std::shared_ptr<Client> clientValue, std::shared_ptr<Ma
     std::shared_ptr<Service> serviceValue, const DateTime& startValue)
     : id(0), client(clientValue), master(masterValue), service(serviceValue), price(0.0), duration(0),
     start(startValue), createdAt(DateTime::now()), status(AppointmentStatus::Pending), firstVisit(false),
-    paid(false) {
+    paid(false), reviewed(false) {
     if (!client) throw NullObjectException("Appointment", "client");
     if (!master) throw NullObjectException("Appointment", "master");
     if (!service) throw NullObjectException("Appointment", "service");
@@ -58,7 +59,7 @@ Appointment::Appointment(int idValue, std::shared_ptr<Client> clientValue, std::
     : id(idValue), client(clientValue), master(masterValue), service(serviceValue), price(priceValue),
     duration(durationValue), start(startValue), createdAt(createdValue), status(statusValue),
     firstVisit(firstVisitValue),
-    paid(paidValue) {
+    paid(paidValue), reviewed(false) {
     if (!client) throw NullObjectException("Appointment", "client");
     if (!master) throw NullObjectException("Appointment", "master");
     if (!service) throw NullObjectException("Appointment", "service");
@@ -74,6 +75,7 @@ Appointment::Appointment(int idValue, std::shared_ptr<Client> clientValue, std::
 void Appointment::setStatus(AppointmentStatus statusValue) { status = statusValue; }
 void Appointment::setStart(const DateTime& startValue) { start = startValue; }
 void Appointment::markPaid() { paid = true; }
+void Appointment::markReviewed(bool value) { reviewed = value; }
 void Appointment::assignId() {
     if (id == 0) id = counter++;
 }
@@ -106,6 +108,7 @@ bool Appointment::occupiesTime() const {
 
 bool Appointment::isFirstVisit() const { return firstVisit; }
 bool Appointment::isPaid() const { return paid; }
+bool Appointment::isReviewed() const { return reviewed; }
 
 bool Appointment::canTransitionTo(AppointmentStatus newStatus) const {
     if (!isActive()) return false;
@@ -141,7 +144,8 @@ std::string Appointment::classify() const {
     return "Evening";
 }
 
-std::ostream& operator<<(std::ostream& os, const Appointment& appointment) {
+std::ostream& Appointment::writeTo(std::ostream& os) const {
+    const Appointment& appointment = *this;
     appointment.printInfo(os);
     return os;
 }

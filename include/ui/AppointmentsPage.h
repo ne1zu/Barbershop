@@ -24,7 +24,7 @@ private:
     QPushButton* cancelButton;
     QPushButton* payButton;
     QPushButton* removeButton;
-    bool loading;
+    bool loading = false;
 
     std::shared_ptr<Appointment> selected() const;
     void fillTable();

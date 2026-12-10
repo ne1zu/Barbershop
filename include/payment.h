@@ -8,7 +8,7 @@
 enum class PaymentMethod { Cash, Card };
 
 std::string paymentMethodToString(PaymentMethod method);
-bool parsePaymentMethod(const std::string& text, PaymentMethod& method);
+bool parsePaymentMethod(std::string_view text, PaymentMethod& method);
 
 class Payment {
 private:
@@ -39,5 +39,6 @@ public:
 
     void printInfo(std::ostream& os) const;
 
-    friend std::ostream& operator<<(std::ostream& os, const Payment& payment);
+    friend std::ostream& operator<<(std::ostream& os, const Payment& payment) { return payment.writeTo(os); }
+    std::ostream& writeTo(std::ostream& os) const;
 };

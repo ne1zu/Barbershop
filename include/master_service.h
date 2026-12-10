@@ -6,8 +6,8 @@
 class MasterService {
 private:
     std::shared_ptr<Service> service;
-    double customPrice;
-    int customDuration;
+    double customPrice = 0.0;
+    int customDuration = 0;
 
 public:
     explicit MasterService(std::shared_ptr<Service> serviceValue, double priceValue = 0.0, int durationValue = 0);
@@ -23,5 +23,6 @@ public:
 
     bool operator==(const MasterService& other) const;
 
-    friend std::ostream& operator<<(std::ostream& os, const MasterService& offer);
+    friend std::ostream& operator<<(std::ostream& os, const MasterService& offer) { return offer.writeTo(os); }
+    std::ostream& writeTo(std::ostream& os) const;
 };

@@ -24,5 +24,6 @@ public:
     virtual double getPriceFactor() const;
     virtual void printInfo(std::ostream& os) const;
 
-    friend std::ostream& operator<<(std::ostream& os, const Person& entity);
+    friend std::ostream& operator<<(std::ostream& os, const Person& entity) { return entity.writeTo(os); }
+    std::ostream& writeTo(std::ostream& os) const;
 };

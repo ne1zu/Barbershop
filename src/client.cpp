@@ -59,9 +59,9 @@ void Client::setPassword(std::string_view password) {
     passwordHash = makePasswordHash(password);
 }
 
-void Client::setPasswordHash(const std::string& hash) {
+void Client::setPasswordHash(std::string_view hash) {
     if (hash.size() != PASSWORD_HASH_LENGTH) throw InvalidDataException("пароль клиента", "повреждённое значение");
-    passwordHash = hash;
+    passwordHash = std::string(hash);
 }
 
 bool Client::isBanned() const { return banned; }
@@ -94,7 +94,7 @@ void Client::unban() {
 void Client::addNote(std::string_view text) {
     if (isBlank(text)) throw InvalidDataException("заметка", "не может быть пустым");
     if (!isStorableText(text)) throw InvalidDataException("заметка", "не должно содержать «|» и переводов строки");
-    notes.push_back(std::string(text));
+    notes.emplace_back(text);
 }
 
 void Client::registerVisit(double amount) {
@@ -132,7 +132,8 @@ void Client::printInfo(std::ostream& os) const {
     if (banned) os << " | BANNED";
 }
 
-std::istream& operator>>(std::istream& is, Client& client) {
+std::istream& Client::readFrom(std::istream& is) {
+    Client& client = *this;
     Client probe;
     std::string nameValue = askText(is, "Enter Client Name: ", probe, &Client::setName);
     std::string phoneValue = askText(is, "Enter Phone (+375XXXXXXXXX): ", probe, &Client::setPhone);

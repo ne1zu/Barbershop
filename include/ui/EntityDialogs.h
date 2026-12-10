@@ -31,7 +31,6 @@ private:
     QLineEdit* loginEdit;
     QLineEdit* passwordEdit;
     QSpinBox* experienceSpin;
-    QDoubleSpinBox* ratingSpin;
 
 public:
     MasterDialog(Barbershop& shopValue, QWidget* parent);
@@ -73,7 +72,6 @@ private:
     Barbershop& shop;
     std::shared_ptr<Master> master;
     QSpinBox* experienceSpin;
-    QDoubleSpinBox* ratingSpin;
 
 public:
     MasterProfileDialog(Barbershop& shopValue, const std::shared_ptr<Master>& masterValue, QWidget* parent);

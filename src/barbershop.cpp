@@ -4,6 +4,7 @@
 #include "predicates.h"
 #include "exceptions/exceptions.h"
 #include <algorithm>
+#include <cmath>
 
 namespace {
     bool isStaff(const std::shared_ptr<Person>& actor) {
@@ -77,6 +78,34 @@ const Collection<Administrator>& Barbershop::getAdministrators() const { return 
 const Collection<Service>& Barbershop::getServices() const { return services; }
 const Collection<Appointment>& Barbershop::getAppointments() const { return appointments; }
 const Collection<Payment>& Barbershop::getPayments() const { return payments; }
+const Collection<Review>& Barbershop::getReviews() const { return reviews; }
+
+std::vector<std::shared_ptr<Review>> Barbershop::getMasterReviews(const Master& master) const {
+    std::vector<std::shared_ptr<Review>> result;
+    for (const auto& review : reviews) {
+        if (*review->getMaster() == master) result.push_back(review);
+    }
+    std::stable_sort(result.begin(), result.end(),
+        [](const std::shared_ptr<Review>& first, const std::shared_ptr<Review>& second) {
+            return *second < *first;
+        });
+    return result;
+}
+
+void Barbershop::updateRating(const std::shared_ptr<Master>& master) {
+    int count = 0;
+    double sum = 0.0;
+    for (const auto& review : reviews) {
+        if (!(*review->getMaster() == *master)) continue;
+        sum += review->getRating();
+        count++;
+    }
+    master->setRating(count == 0 ? 0.0 : std::round(sum / count * 10.0) / 10.0);
+}
+
+void Barbershop::recalculateRatings() {
+    for (const auto& master : masters) updateRating(master);
+}
 
 void Barbershop::setJournal(const std::string& filename) {
     journal = std::make_shared<Logger>(filename);
@@ -100,6 +129,7 @@ void Barbershop::replaceContent(Barbershop&& other) {
     services = std::move(other.services);
     appointments = std::move(other.appointments);
     payments = std::move(other.payments);
+    reviews = std::move(other.reviews);
 }
 
 bool Barbershop::isLoginTaken(std::string_view login) const {
@@ -126,9 +156,9 @@ void Barbershop::restoreAppointment(std::shared_ptr<Appointment> appointment) {
         throw DuplicateObjectException("Запись №", std::to_string(appointment->getId()));
     }
     if (appointment->occupiesTime()) {
-        std::shared_ptr<Appointment> masterConflict = findConflict(appointment->getMaster().get(), nullptr,
+        if (std::shared_ptr<Appointment> masterConflict = findConflict(appointment->getMaster().get(), nullptr,
             appointment->getStart(), appointment->getDuration(), nullptr);
-        if (masterConflict) {
+            masterConflict) {
             throw TimeAlreadyBookedException("Мастер", appointment->getMaster()->getName(),
                 masterConflict->getTimeRange());
         }
@@ -161,6 +191,28 @@ void Barbershop::restorePayment(std::shared_ptr<Payment> payment) {
         }
     }
     payments.add(payment);
+}
+
+void Barbershop::restoreReview(std::shared_ptr<Review> review) {
+    if (!review) throw NullObjectException("Barbershop::restoreReview", "review");
+    std::shared_ptr<Appointment> appointment = review->getAppointment();
+    if (!appointments.contains(*appointment)) {
+        throw LinkViolationException("отзыва №" + std::to_string(review->getId()),
+            "запись не зарегистрирована в барбершопе");
+    }
+    if (reviews.contains(*review)) {
+        throw DuplicateObjectException("Отзыв №", std::to_string(review->getId()));
+    }
+    if (!appointment->isPaid() || appointment->getStatus() != AppointmentStatus::Arrived) {
+        throw InvalidOperationException("восстановление отзыва", "визит №" + std::to_string(appointment->getId())
+            + " не оплачен или не завершён");
+    }
+    if (appointment->isReviewed()) {
+        throw DuplicateObjectException("Отзыв на визит №", std::to_string(appointment->getId()));
+    }
+    reviews.add(review);
+    appointment->markReviewed(true);
+    updateRating(appointment->getMaster());
 }
 
 std::vector<std::shared_ptr<Person>> Barbershop::getAllPeople() const {
@@ -237,8 +289,7 @@ Barbershop& Barbershop::operator-=(std::shared_ptr<Client> client) {
     if (!client) throw NullObjectException("Barbershop::operator-=", "client");
     int index = clients.indexOf(*client);
     if (index < 0) throw ObjectNotFoundException("Клиент", client->getPhone());
-    int used = countIf(appointments, isOfClient, *client);
-    if (used > 0) {
+    if (int used = countIf(appointments, isOfClient, *client); used > 0) {
         throw LinkViolationException("клиента «" + client->getName() + "»",
             std::to_string(used) + " записей в истории связаны с этим клиентом");
     }
@@ -251,8 +302,7 @@ Barbershop& Barbershop::operator-=(std::shared_ptr<Master> master) {
     if (!master) throw NullObjectException("Barbershop::operator-=", "master");
     int index = masters.indexOf(*master);
     if (index < 0) throw ObjectNotFoundException("Мастер", master->getLogin());
-    int used = countIf(appointments, isOfMaster, *master);
-    if (used > 0) {
+    if (int used = countIf(appointments, isOfMaster, *master); used > 0) {
         throw LinkViolationException("мастера «" + master->getName() + "»",
             std::to_string(used) + " записей в истории связаны с этим мастером");
     }
@@ -277,8 +327,7 @@ Barbershop& Barbershop::operator-=(std::shared_ptr<Service> service) {
     if (!service) throw NullObjectException("Barbershop::operator-=", "service");
     int index = services.indexOf(*service);
     if (index < 0) throw ObjectNotFoundException("Услуга", service->getName());
-    int used = countIf(appointments, isOfService, *service);
-    if (used > 0) {
+    if (int used = countIf(appointments, isOfService, *service); used > 0) {
         throw LinkViolationException("услуги «" + service->getName() + "»",
             std::to_string(used) + " записей в истории используют эту услугу");
     }
@@ -349,8 +398,8 @@ void Barbershop::checkAvailability(const Master& master, const Client& client, c
     if (!master.worksAt(start, duration)) {
         throw OutsideWorkingHoursException(master.getName(), start.toString());
     }
-    std::shared_ptr<Appointment> masterConflict = findConflict(&master, nullptr, start, duration, ignored);
-    if (masterConflict) {
+    if (std::shared_ptr<Appointment> masterConflict = findConflict(&master, nullptr, start, duration, ignored);
+        masterConflict) {
         throw TimeAlreadyBookedException("Мастер", master.getName(), masterConflict->getTimeRange());
     }
     std::shared_ptr<Appointment> clientConflict = findConflict(nullptr, &client, start, duration, ignored);
@@ -379,7 +428,7 @@ std::shared_ptr<Appointment> Barbershop::book(std::shared_ptr<Client> client, st
     if (start < DateTime::now()) {
         throw InvalidDataException("дата и время", "нельзя записать на прошедшее время");
     }
-    std::shared_ptr<Appointment> appointment = std::make_shared<Appointment>(client, master, service, start);
+    auto appointment = std::make_shared<Appointment>(client, master, service, start);
     *this += appointment;
     log("BOOK", "Appointment #" + std::to_string(appointment->getId()) + " " + appointment->getTimeRange()
         + ", client '" + client->getName() + "', master '" + master->getName() + "', by " + actor->getName());
@@ -423,8 +472,8 @@ void Barbershop::changeStatus(std::shared_ptr<Appointment> appointment, Appointm
     requireActor(actor);
     if (!appointment) throw NullObjectException("Barbershop::changeStatus", "appointment");
 
-    bool isCancel = newStatus == AppointmentStatus::Cancelled;
-    if (!isStaff(actor) && !(isCancel && isOwnerOf(actor, *appointment))) {
+    if (bool isCancel = newStatus == AppointmentStatus::Cancelled;
+        !isStaff(actor) && !(isCancel && isOwnerOf(actor, *appointment))) {
         throw AccessDeniedException("ставить статус «" + statusTitle(newStatus) + "»");
     }
     if (dynamic_cast<const Master*>(actor.get()) != nullptr
@@ -471,7 +520,7 @@ std::shared_ptr<Payment> Barbershop::pay(std::shared_ptr<Appointment> appointmen
     std::shared_ptr<Client> client = appointment->getClient();
     int discount = client->getDiscountPercent();
     double amount = roundMoney(appointment->getPrice() * client->getPriceFactor());
-    std::shared_ptr<Payment> payment = std::make_shared<Payment>(appointment, amount, discount, method,
+    auto payment = std::make_shared<Payment>(appointment, amount, discount, method,
         DateTime::now());
     payments.add(payment);
     appointment->markPaid();
@@ -479,6 +528,43 @@ std::shared_ptr<Payment> Barbershop::pay(std::shared_ptr<Appointment> appointmen
     log("PAY", "Payment #" + std::to_string(payment->getId()) + " for appointment #"
         + std::to_string(appointment->getId()) + ", " + formatMoney(amount) + " (" + paymentMethodToString(method) + ")");
     return payment;
+}
+
+std::shared_ptr<Review> Barbershop::addReview(std::shared_ptr<Appointment> appointment, int rating,
+    std::string_view comment, std::shared_ptr<Person> actor) {
+    requireActor(actor);
+    if (!appointment) throw NullObjectException("Barbershop::addReview", "appointment");
+    if (!isOwnerOf(actor, *appointment)) throw AccessDeniedException("оставлять отзыв о чужом визите");
+    if (!appointments.contains(*appointment)) {
+        throw ObjectNotFoundException("Запись №", std::to_string(appointment->getId()));
+    }
+    if (!appointment->isPaid() || appointment->getStatus() != AppointmentStatus::Arrived) {
+        throw InvalidOperationException("отзыв", "оценить можно только оплаченный визит со статусом «Пришёл»");
+    }
+    if (appointment->isReviewed()) {
+        throw InvalidOperationException("отзыв", "на этот визит отзыв уже оставлен");
+    }
+    auto review = std::make_shared<Review>(appointment, rating, comment, DateTime::now());
+    reviews.add(review);
+    appointment->markReviewed(true);
+    updateRating(appointment->getMaster());
+    log("REVIEW", "Review #" + std::to_string(review->getId()) + " " + std::to_string(rating) + "/"
+        + std::to_string(MAX_REVIEW_RATING) + " for " + appointment->getMaster()->getName() + " by "
+        + actor->getName());
+    return review;
+}
+
+void Barbershop::removeReview(std::shared_ptr<Review> review, std::shared_ptr<Person> actor) {
+    requireActor(actor);
+    if (!review) throw NullObjectException("Barbershop::removeReview", "review");
+    if (!isAdministrator(actor)) throw AccessDeniedException("удалять отзывы");
+    int index = reviews.indexOf(*review);
+    if (index < 0) throw ObjectNotFoundException("Отзыв №", std::to_string(review->getId()));
+    std::shared_ptr<Appointment> appointment = review->getAppointment();
+    reviews.removeAt(index);
+    appointment->markReviewed(false);
+    updateRating(appointment->getMaster());
+    log("DELETE", "Review #" + std::to_string(review->getId()) + " by " + actor->getName());
 }
 
 void Barbershop::banClient(std::shared_ptr<Client> client, std::string_view reason, std::shared_ptr<Person> actor) {
@@ -514,13 +600,12 @@ void Barbershop::changeSchedule(std::shared_ptr<Master> master, int startMinute,
     trial.setDayOff(dayOff);
 
     DateTime now = DateTime::now();
-    int outside = static_cast<int>(std::count_if(appointments.begin(), appointments.end(),
+    if (auto outside = static_cast<int>(std::count_if(appointments.begin(), appointments.end(),
         [&](const std::shared_ptr<Appointment>& item) {
             return item->isActive() && *item->getMaster() == *master
                 && item->getStart().toMinutes() + item->getDuration() > now.toMinutes()
                 && !trial.worksAt(item->getStart(), item->getDuration());
-        }));
-    if (outside > 0) {
+        })); outside > 0) {
         throw LinkViolationException("мастера «" + master->getName() + "»", std::to_string(outside)
             + " текущих и будущих записей выходят за новый график, сначала перенесите или отмените их");
     }
@@ -554,6 +639,6 @@ void Barbershop::removeOffer(std::shared_ptr<Master> master, std::shared_ptr<Ser
 std::ostream& operator<<(std::ostream& os, const Barbershop& barbershop) {
     os << barbershop.name << " (" << barbershop.address << ") | Masters: " << barbershop.masters.getCount()
         << " | Services: " << barbershop.services.getCount() << " | Clients: " << barbershop.clients.getCount()
-        << " | Appointments: " << barbershop.appointments.getCount();
+        << " | Appointments: " << barbershop.appointments.getCount() << " | Reviews: " << barbershop.reviews.getCount();
     return os;
 }

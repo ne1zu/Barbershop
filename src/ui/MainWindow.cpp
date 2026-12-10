@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "QtOwnership.h"
 #include <QButtonGroup>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -21,31 +22,32 @@
 #include "config.h"
 
 MainWindow::MainWindow(AppContext* contextValue, QWidget* parent)
-    : QMainWindow(parent), context(contextValue), bookingPage(nullptr), bookingIndex(-1), logout(false) {
+    : QMainWindow(parent), context(contextValue), stack(makeQt<QStackedWidget>()),
+        navLayout(makeQt<QVBoxLayout>()) {
     setWindowTitle(qs(context->shop().getName()) + QString::fromUtf8(" — CRM"));
     resize(1420, 860);
     setMinimumSize(1180, 720);
 
-    QWidget* central = new QWidget;
+    auto* central = makeQt<QWidget>();
     setCentralWidget(central);
-    QHBoxLayout* root = new QHBoxLayout(central);
+    auto* root = new QHBoxLayout(central);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
 
-    QFrame* sidebar = new QFrame;
+    auto* sidebar = makeQt<QFrame>();
     sidebar->setObjectName("sidebar");
     sidebar->setFixedWidth(250);
-    QVBoxLayout* side = new QVBoxLayout(sidebar);
+    auto* side = new QVBoxLayout(sidebar);
     side->setContentsMargins(16, 20, 16, 16);
     side->setSpacing(6);
 
-    QHBoxLayout* brand = new QHBoxLayout;
+    auto* brand = makeQt<QHBoxLayout>();
     brand->setSpacing(12);
     QLabel* logo = makeLabel(QString::fromUtf8("ОЛ"), "brandLogo");
     logo->setFixedSize(40, 40);
     logo->setAlignment(Qt::AlignCenter);
     brand->addWidget(logo);
-    QVBoxLayout* brandText = new QVBoxLayout;
+    auto* brandText = makeQt<QVBoxLayout>();
     brandText->setSpacing(0);
     brandText->addWidget(makeLabel(QString::fromUtf8("ОСТРОЕ ЛЕЗВИЕ"), "brandTitle"));
     brandText->addWidget(makeLabel(QString::fromUtf8("Премиальный груминг"), "brandSub"));
@@ -58,21 +60,20 @@ MainWindow::MainWindow(AppContext* contextValue, QWidget* parent)
     side->addWidget(newBooking);
     side->addSpacing(10);
 
-    navLayout = new QVBoxLayout;
     navLayout->setSpacing(4);
     side->addLayout(navLayout);
     side->addStretch(1);
 
-    QFrame* userCard = new QFrame;
+    auto* userCard = makeQt<QFrame>();
     userCard->setObjectName("userCard");
-    QHBoxLayout* userLayout = new QHBoxLayout(userCard);
+    auto* userLayout = new QHBoxLayout(userCard);
     userLayout->setContentsMargins(12, 10, 12, 10);
     userLayout->setSpacing(10);
     avatar = makeLabel(QString(), "avatar");
     avatar->setFixedSize(40, 40);
     avatar->setAlignment(Qt::AlignCenter);
     userLayout->addWidget(avatar);
-    QVBoxLayout* userText = new QVBoxLayout;
+    auto* userText = makeQt<QVBoxLayout>();
     userText->setSpacing(0);
     userName = makeLabel(QString(), "userName");
     userRole = makeLabel(QString(), "userRole");
@@ -85,20 +86,19 @@ MainWindow::MainWindow(AppContext* contextValue, QWidget* parent)
     side->addWidget(logoutButton);
     root->addWidget(sidebar);
 
-    QVBoxLayout* mainColumn = new QVBoxLayout;
+    auto* mainColumn = makeQt<QVBoxLayout>();
     mainColumn->setContentsMargins(0, 0, 0, 0);
     mainColumn->setSpacing(0);
-    QFrame* topbar = new QFrame;
+    auto* topbar = makeQt<QFrame>();
     topbar->setObjectName("topbar");
     topbar->setFixedHeight(68);
-    QHBoxLayout* topLayout = new QHBoxLayout(topbar);
+    auto* topLayout = new QHBoxLayout(topbar);
     topLayout->setContentsMargins(28, 0, 28, 0);
     titleLabel = makeLabel(QString(), "pageTitle");
     topLayout->addWidget(titleLabel);
     topLayout->addStretch(1);
     topLayout->addWidget(makeLabel(fullDayTitle(DateTime::now()), "pageDate"));
     mainColumn->addWidget(topbar);
-    stack = new QStackedWidget;
     mainColumn->addWidget(stack, 1);
     root->addLayout(mainColumn, 1);
 
@@ -118,10 +118,10 @@ MainWindow::MainWindow(AppContext* contextValue, QWidget* parent)
 bool MainWindow::logoutRequested() const { return logout; }
 
 void MainWindow::addPage(PageBase* page, const QString& iconName) {
-    int index = static_cast<int>(pages.size());
+    auto index = static_cast<int>(pages.size());
     pages.push_back(page);
     stack->addWidget(page);
-    QPushButton* button = new QPushButton("  " + page->title());
+    auto* button = makeQt<QPushButton>("  " + page->title());
     button->setObjectName("navButton");
     button->setCheckable(true);
     button->setIcon(makeIcon(iconName));
@@ -134,10 +134,10 @@ void MainWindow::addPage(PageBase* page, const QString& iconName) {
 
 void MainWindow::buildPages() {
     if (context->isClient()) {
-        CatalogPage* catalog = new CatalogPage(context);
+        auto* catalog = makeQt<CatalogPage>(context);
         addPage(catalog, "book");
         connect(catalog, &CatalogPage::bookWithMaster, this, &MainWindow::onBookWithMaster);
-        bookingPage = new BookingPage(context);
+        bookingPage = makeQt<BookingPage>(context);
         bookingIndex = static_cast<int>(pages.size());
         addPage(bookingPage, "calendar");
         addPage(new MyAppointmentsPage(context), "list");
@@ -149,6 +149,7 @@ void MainWindow::buildPages() {
     addPage(new ClientsPage(context), "users");
     if (context->isAdmin()) {
         addPage(new StaffPage(context), "user");
+        addPage(new CatalogPage(context), "star");
         addPage(new ServicesCatalogPage(context), "scissors");
         addPage(new MasterSettingsPage(context), "clock");
         addPage(new PaymentsPage(context), "cash");

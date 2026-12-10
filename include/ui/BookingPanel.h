@@ -24,8 +24,8 @@ class BookingPanel : public QWidget {
 private:
     AppContext* context;
     bool staffMode;
-    bool updating;
-    int desiredMinute;
+    bool updating = false;
+    int desiredMinute = -1;
 
     QLabel* bannerLabel;
     QWidget* clientRow;
@@ -42,7 +42,7 @@ private:
     QButtonGroup* slotGroup;
     QPushButton* bookButton;
     std::vector<DateTime> times;
-    int selectedSlot;
+    int selectedSlot = -1;
 
     QComboBox* smartService;
     QComboBox* smartMaster;
@@ -70,7 +70,7 @@ private:
     void showOptions();
     void clearOptions();
     void finishBooking(const std::shared_ptr<Appointment>& appointment);
-    void selectComboById(QComboBox* combo, int id);
+    void selectComboById(QComboBox* combo, int id) const;
 
 private slots:
     void onClientChanged();

@@ -1,4 +1,5 @@
 #include "ProfilePage.h"
+#include "QtOwnership.h"
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -6,19 +7,21 @@
 #include <QScrollArea>
 #include <QTableWidget>
 #include <QVBoxLayout>
+#include "ReviewDialogs.h"
 #include "UiUtils.h"
 #include "config.h"
 
-ProfilePage::ProfilePage(AppContext* contextValue, QWidget* parent) : PageBase(contextValue, parent) {
-    QVBoxLayout* outer = new QVBoxLayout(this);
+ProfilePage::ProfilePage(AppContext* contextValue, QWidget* parent)
+    : PageBase(contextValue, parent), progress(makeQt<QProgressBar>()) {
+    auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(28, 20, 20, 20);
-    QScrollArea* scroll = new QScrollArea;
+    auto* scroll = makeQt<QScrollArea>();
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     outer->addWidget(scroll);
-    QWidget* inner = new QWidget;
+    auto* inner = makeQt<QWidget>();
     scroll->setWidget(inner);
-    QVBoxLayout* root = new QVBoxLayout(inner);
+    auto* root = new QVBoxLayout(inner);
     root->setContentsMargins(0, 0, 8, 0);
     root->setSpacing(16);
 
@@ -28,14 +31,14 @@ ProfilePage::ProfilePage(AppContext* contextValue, QWidget* parent) : PageBase(c
     root->addWidget(bannerLabel);
 
     QFrame* card = makeCard();
-    QHBoxLayout* head = new QHBoxLayout(card);
+    auto* head = new QHBoxLayout(card);
     head->setContentsMargins(24, 22, 24, 22);
     head->setSpacing(18);
     avatar = makeLabel(QString(), "avatarBig");
     avatar->setFixedSize(60, 60);
     avatar->setAlignment(Qt::AlignCenter);
     head->addWidget(avatar);
-    QVBoxLayout* names = new QVBoxLayout;
+    auto* names = makeQt<QVBoxLayout>();
     names->setSpacing(4);
     nameLabel = makeLabel(QString(), "bigName");
     phoneLabel = makeLabel(QString(), "muted");
@@ -46,7 +49,7 @@ ProfilePage::ProfilePage(AppContext* contextValue, QWidget* parent) : PageBase(c
     head->addWidget(levelBadge, 0, Qt::AlignTop);
     root->addWidget(card);
 
-    QHBoxLayout* stats = new QHBoxLayout;
+    auto* stats = makeQt<QHBoxLayout>();
     stats->setSpacing(14);
     stats->addWidget(makeStatCard(QString::fromUtf8("Визитов"), "0", QString(), false, &visitsValue));
     stats->addWidget(makeStatCard(QString::fromUtf8("Потрачено"), "0", QString(), false, &spentValue));
@@ -54,14 +57,13 @@ ProfilePage::ProfilePage(AppContext* contextValue, QWidget* parent) : PageBase(c
     root->addLayout(stats);
 
     QFrame* loyalty = makeCard();
-    QVBoxLayout* loyaltyBox = new QVBoxLayout(loyalty);
+    auto* loyaltyBox = new QVBoxLayout(loyalty);
     loyaltyBox->setContentsMargins(24, 20, 24, 20);
     loyaltyBox->setSpacing(10);
     loyaltyBox->addWidget(makeLabel(QString::fromUtf8("Программа лояльности"), "sectionTitle"));
     progressText = makeLabel(QString(), "muted");
     progressText->setWordWrap(true);
     loyaltyBox->addWidget(progressText);
-    progress = new QProgressBar;
     progress->setRange(0, 100);
     progress->setTextVisible(false);
     loyaltyBox->addWidget(progress);
@@ -72,9 +74,10 @@ ProfilePage::ProfilePage(AppContext* contextValue, QWidget* parent) : PageBase(c
 
     root->addWidget(makeLabel(QString::fromUtf8("История визитов"), "sectionTitle"));
     history = makeTable({ QString::fromUtf8("Дата"), QString::fromUtf8("Время"), QString::fromUtf8("Мастер"),
-        QString::fromUtf8("Услуга"), QString::fromUtf8("Цена"), QString::fromUtf8("Статус") });
+        QString::fromUtf8("Услуга"), QString::fromUtf8("Цена"), QString::fromUtf8("Статус"), QString::fromUtf8("Оценка") });
     history->setSelectionMode(QAbstractItemView::NoSelection);
     fixColumn(history, 5, 150);
+    fixColumn(history, 6, 150);
     root->addWidget(history);
     root->addStretch(1);
 }
@@ -128,5 +131,8 @@ void ProfilePage::refresh() {
         progress->setValue(visits * 100 / next);
     }
 
-    fillClientHistory(history, shop(), me);
+    fillClientHistory(history, shop(), me, [this](const std::shared_ptr<Appointment>& appointment) {
+        ReviewDialog dialog(ctx(), appointment, this);
+        if (dialog.exec() == QDialog::Accepted) emit dataChanged();
+    });
 }

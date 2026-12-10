@@ -5,7 +5,7 @@
 #include "exceptions/invalid_data_exception.h"
 
 MasterService::MasterService(std::shared_ptr<Service> serviceValue, double priceValue, int durationValue)
-    : service(serviceValue), customPrice(0.0), customDuration(0) {
+    : service(serviceValue) {
     if (!service) throw NullObjectException("MasterService", "service");
     setCustomPrice(priceValue);
     setCustomDuration(durationValue);
@@ -41,7 +41,8 @@ bool MasterService::operator==(const MasterService& other) const {
     return service->getId() == other.service->getId();
 }
 
-std::ostream& operator<<(std::ostream& os, const MasterService& offer) {
+std::ostream& MasterService::writeTo(std::ostream& os) const {
+    const MasterService& offer = *this;
     os << offer.service->getName() << " | Price: "
         << (offer.hasCustomPrice() ? formatMoney(offer.customPrice) : std::string("auto"))
         << " | Duration: " << (offer.hasCustomDuration() ? offer.customDuration : offer.service->getLength())

@@ -44,7 +44,7 @@ private:
     QPushButton* payButton;
     QGridLayout* buttonsGrid;
 
-    int selectedId;
+    int selectedId = -1;
 
     std::shared_ptr<Appointment> current() const;
     void updateDetails();

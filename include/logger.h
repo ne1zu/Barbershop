@@ -4,7 +4,7 @@
 class Logger {
 private:
     std::string filename;
-    mutable bool failureReported;
+    mutable bool failureReported = false;
 
 public:
     explicit Logger(const std::string& filenameValue);

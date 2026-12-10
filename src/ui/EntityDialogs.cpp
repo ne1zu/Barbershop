@@ -1,4 +1,5 @@
 #include "EntityDialogs.h"
+#include "QtOwnership.h"
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
@@ -17,7 +18,7 @@ namespace {
         QFormLayout** form, QDialogButtonBox** buttons, const QString& okText) {
         dialog->setWindowTitle(title);
         dialog->setMinimumWidth(440);
-        QVBoxLayout* root = new QVBoxLayout(dialog);
+        auto* root = new QVBoxLayout(dialog);
         root->setContentsMargins(26, 24, 26, 22);
         root->setSpacing(14);
         root->addWidget(makeLabel(title, "loginTitle"));
@@ -26,12 +27,12 @@ namespace {
             hintLabel->setWordWrap(true);
             root->addWidget(hintLabel);
         }
-        *form = new QFormLayout;
+        *form = makeQt<QFormLayout>();
         (*form)->setSpacing(10);
         (*form)->setLabelAlignment(Qt::AlignLeft);
         root->addLayout(*form);
         root->addStretch(1);
-        *buttons = new QDialogButtonBox;
+        *buttons = makeQt<QDialogButtonBox>();
         QPushButton* ok = makeButton(okText, "primary");
         QPushButton* cancel = makeButton(QString::fromUtf8("Отмена"), "ghost");
         (*buttons)->addButton(ok, QDialogButtonBox::AcceptRole);
@@ -48,22 +49,19 @@ namespace {
 }
 
 ClientDialog::ClientDialog(Barbershop& shopValue, QWidget* parent)
-    : QDialog(parent), shop(shopValue) {
+    : QDialog(parent), shop(shopValue), nameEdit(makeQt<QLineEdit>()), phoneEdit(makeQt<QLineEdit>()),
+        loginEdit(makeQt<QLineEdit>()), passwordEdit(makeQt<QLineEdit>()) {
     QFormLayout* form = nullptr;
     QDialogButtonBox* buttons = nullptr;
     buildDialogFrame(this, QString::fromUtf8("Новый клиент"),
         QString::fromUtf8("Клиент будет добавлен в базу, и на него можно сразу оформить запись."),
         &form, &buttons, QString::fromUtf8("Добавить"));
-    nameEdit = new QLineEdit;
     nameEdit->setPlaceholderText(QString::fromUtf8("Например, Игорь Петров"));
-    phoneEdit = new QLineEdit;
     phoneEdit->setPlaceholderText("+375291234567");
     form->addRow(fieldLabel(QString::fromUtf8("Имя")), nameEdit);
     form->addRow(fieldLabel(QString::fromUtf8("Телефон")), phoneEdit);
-    loginEdit = new QLineEdit;
     loginEdit->setPlaceholderText(QString::fromUtf8("Необязательно (по умолчанию: clientN)"));
     form->addRow(fieldLabel(QString::fromUtf8("Логин")), loginEdit);
-    passwordEdit = new QLineEdit;
     passwordEdit->setEchoMode(QLineEdit::Password);
     passwordEdit->setPlaceholderText(QString::fromUtf8("Необязательно (по умолчанию: %1)").arg(DEFAULT_CLIENT_CODE));
     form->addRow(fieldLabel(QString::fromUtf8("Пароль")), passwordEdit);
@@ -73,7 +71,7 @@ std::shared_ptr<Client> ClientDialog::createdClient() const { return created; }
 
 void ClientDialog::accept() {
     try {
-        std::shared_ptr<Client> client = std::make_shared<Client>(ss(nameEdit->text().trimmed()),
+        auto client = std::make_shared<Client>(ss(nameEdit->text().trimmed()),
             ss(phoneEdit->text().trimmed()));
         if (!loginEdit->text().trimmed().isEmpty()) client->setLogin(ss(loginEdit->text().trimmed()));
         if (!passwordEdit->text().isEmpty()) client->setPassword(ss(passwordEdit->text()));
@@ -81,68 +79,54 @@ void ClientDialog::accept() {
         created = client;
         QDialog::accept();
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop);
     }
 }
 
 MasterDialog::MasterDialog(Barbershop& shopValue, QWidget* parent)
-    : QDialog(parent), shop(shopValue) {
+    : QDialog(parent), shop(shopValue), nameEdit(makeQt<QLineEdit>()), phoneEdit(makeQt<QLineEdit>()),
+        loginEdit(makeQt<QLineEdit>()), passwordEdit(makeQt<QLineEdit>()), experienceSpin(makeQt<QSpinBox>()) {
     QFormLayout* form = nullptr;
     QDialogButtonBox* buttons = nullptr;
     buildDialogFrame(this, QString::fromUtf8("Новый мастер"),
-        QString::fromUtf8("После добавления назначьте мастеру услуги и график на странице «Мастера и график»."),
+        QString::fromUtf8("Рейтинг появится автоматически после первых отзывов клиентов. Услуги и график назначаются на странице «Мастера и график»."),
         &form, &buttons, QString::fromUtf8("Добавить"));
-    nameEdit = new QLineEdit;
-    phoneEdit = new QLineEdit;
     phoneEdit->setPlaceholderText("+375291234567");
-    loginEdit = new QLineEdit;
-    passwordEdit = new QLineEdit;
     passwordEdit->setEchoMode(QLineEdit::Password);
     passwordEdit->setPlaceholderText(QString::fromUtf8("Не короче %1 символов").arg(MIN_PASSWORD_LENGTH));
-    experienceSpin = new QSpinBox;
     experienceSpin->setRange(0, 60);
     experienceSpin->setSuffix(QString::fromUtf8(" лет"));
-    ratingSpin = new QDoubleSpinBox;
-    ratingSpin->setRange(0.0, 5.0);
-    ratingSpin->setDecimals(1);
-    ratingSpin->setSingleStep(0.1);
-    ratingSpin->setValue(4.5);
     form->addRow(fieldLabel(QString::fromUtf8("Имя")), nameEdit);
     form->addRow(fieldLabel(QString::fromUtf8("Телефон")), phoneEdit);
     form->addRow(fieldLabel(QString::fromUtf8("Логин")), loginEdit);
     form->addRow(fieldLabel(QString::fromUtf8("Пароль")), passwordEdit);
     form->addRow(fieldLabel(QString::fromUtf8("Опыт")), experienceSpin);
-    form->addRow(fieldLabel(QString::fromUtf8("Рейтинг")), ratingSpin);
 }
 
 void MasterDialog::accept() {
     try {
-        std::shared_ptr<Master> master = std::make_shared<Master>(ss(nameEdit->text().trimmed()),
+        auto master = std::make_shared<Master>(ss(nameEdit->text().trimmed()),
             ss(phoneEdit->text().trimmed()), ss(loginEdit->text().trimmed()), ss(passwordEdit->text()),
-            experienceSpin->value(), ratingSpin->value());
+            experienceSpin->value(), 0.0);
         shop += master;
         QDialog::accept();
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop);
     }
 }
 
 AdminDialog::AdminDialog(Barbershop& shopValue, QWidget* parent)
-    : QDialog(parent), shop(shopValue) {
+    : QDialog(parent), shop(shopValue), nameEdit(makeQt<QLineEdit>()), phoneEdit(makeQt<QLineEdit>()),
+        loginEdit(makeQt<QLineEdit>()), passwordEdit(makeQt<QLineEdit>()), positionEdit(makeQt<QLineEdit>()) {
     QFormLayout* form = nullptr;
     QDialogButtonBox* buttons = nullptr;
     buildDialogFrame(this, QString::fromUtf8("Новый администратор"), QString(), &form, &buttons,
         QString::fromUtf8("Добавить"));
-    nameEdit = new QLineEdit;
-    phoneEdit = new QLineEdit;
     phoneEdit->setPlaceholderText("+375291234567");
-    loginEdit = new QLineEdit;
-    passwordEdit = new QLineEdit;
     passwordEdit->setEchoMode(QLineEdit::Password);
     passwordEdit->setPlaceholderText(QString::fromUtf8("Не короче %1 символов").arg(MIN_PASSWORD_LENGTH));
-    positionEdit = new QLineEdit;
     positionEdit->setPlaceholderText(QString::fromUtf8("Например, Менеджер"));
     form->addRow(fieldLabel(QString::fromUtf8("Имя")), nameEdit);
     form->addRow(fieldLabel(QString::fromUtf8("Телефон")), phoneEdit);
@@ -153,13 +137,13 @@ AdminDialog::AdminDialog(Barbershop& shopValue, QWidget* parent)
 
 void AdminDialog::accept() {
     try {
-        std::shared_ptr<Administrator> admin = std::make_shared<Administrator>(ss(nameEdit->text().trimmed()),
+        auto admin = std::make_shared<Administrator>(ss(nameEdit->text().trimmed()),
             ss(phoneEdit->text().trimmed()), ss(loginEdit->text().trimmed()), ss(passwordEdit->text()),
             ss(positionEdit->text().trimmed()));
         shop += admin;
         QDialog::accept();
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop);
     }
 }
@@ -185,15 +169,15 @@ void ServiceDialog::buildFields(const QString& title, const QString& hint, const
     QFormLayout* form = nullptr;
     QDialogButtonBox* buttons = nullptr;
     buildDialogFrame(this, title, hint, &form, &buttons, okText);
-    nameEdit = new QLineEdit;
+    nameEdit = makeQt<QLineEdit>();
     nameEdit->setPlaceholderText(QString::fromUtf8("Например, Камуфляж бороды"));
-    priceSpin = new QDoubleSpinBox;
+    priceSpin = makeQt<QDoubleSpinBox>();
     priceSpin->setRange(0.0, 10000.0);
     priceSpin->setDecimals(2);
     priceSpin->setSingleStep(1.0);
     priceSpin->setSuffix(" BYN");
     priceSpin->setValue(20.0);
-    lengthSpin = new QSpinBox;
+    lengthSpin = makeQt<QSpinBox>();
     lengthSpin->setRange(5, MAX_SERVICE_MINUTES);
     lengthSpin->setSingleStep(5);
     lengthSpin->setSuffix(QString::fromUtf8(" мин"));
@@ -206,7 +190,7 @@ void ServiceDialog::buildFields(const QString& title, const QString& hint, const
 void ServiceDialog::accept() {
     try {
         if (!editing) {
-            std::shared_ptr<Service> service = std::make_shared<Service>(ss(nameEdit->text().trimmed()),
+            auto service = std::make_shared<Service>(ss(nameEdit->text().trimmed()),
                 priceSpin->value(), lengthSpin->value());
             shop += service;
         }
@@ -234,69 +218,59 @@ void ServiceDialog::accept() {
         }
         QDialog::accept();
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop);
     }
 }
 
 MasterProfileDialog::MasterProfileDialog(Barbershop& shopValue, const std::shared_ptr<Master>& masterValue,
     QWidget* parent)
-    : QDialog(parent), shop(shopValue), master(masterValue) {
+    : QDialog(parent), shop(shopValue), master(masterValue), experienceSpin(makeQt<QSpinBox>()) {
     QFormLayout* form = nullptr;
     QDialogButtonBox* buttons = nullptr;
-    buildDialogFrame(this, QString::fromUtf8("Стаж и рейтинг"),
-        QString::fromUtf8("Мастер: ") + qs(master->getName()) + QString::fromUtf8(". Уровень и коэффициент цены пересчитаются автоматически."),
+    buildDialogFrame(this, QString::fromUtf8("Стаж мастера"),
+        QString::fromUtf8("Мастер: ") + qs(master->getName()) + QString::fromUtf8(". Уровень и коэффициент цены пересчитаются автоматически. Рейтинг считается только из отзывов клиентов."),
         &form, &buttons, QString::fromUtf8("Сохранить"));
-    experienceSpin = new QSpinBox;
     experienceSpin->setRange(0, 60);
     experienceSpin->setSuffix(QString::fromUtf8(" лет"));
     experienceSpin->setValue(master->getExperience());
-    ratingSpin = new QDoubleSpinBox;
-    ratingSpin->setRange(0.0, 5.0);
-    ratingSpin->setDecimals(1);
-    ratingSpin->setSingleStep(0.1);
-    ratingSpin->setValue(master->getRating());
     form->addRow(fieldLabel(QString::fromUtf8("Стаж")), experienceSpin);
-    form->addRow(fieldLabel(QString::fromUtf8("Рейтинг")), ratingSpin);
 }
 
 void MasterProfileDialog::accept() {
     try {
-        if (!askConfirm(this, QString::fromUtf8("Стаж и рейтинг"),
-            QString::fromUtf8("Вы точно хотите изменить стаж и рейтинг мастера «%1»?").arg(qs(master->getName())),
+        if (!askConfirm(this, QString::fromUtf8("Стаж мастера"),
+            QString::fromUtf8("Вы точно хотите изменить стаж мастера «%1»?").arg(qs(master->getName())),
             QString::fromUtf8("Да, сохранить"))) {
             return;
         }
         master->setExperience(experienceSpin->value());
-        master->setRating(ratingSpin->value());
-        shop.log("EDIT", "Master '" + master->getName() + "': experience " + std::to_string(master->getExperience())
-            + ", rating " + std::to_string(master->getRating()));
+        shop.log("EDIT", "Master '" + master->getName() + "': experience " + std::to_string(master->getExperience()));
         QDialog::accept();
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop);
     }
 }
 
 OfferDialog::OfferDialog(AppContext* contextValue, const std::shared_ptr<Master>& masterValue,
     const std::shared_ptr<Service>& preset, QWidget* parent)
-    : QDialog(parent), context(contextValue), master(masterValue) {
+    : QDialog(parent), context(contextValue), master(masterValue), serviceCombo(makeQt<QComboBox>()) {
     QFormLayout* form = nullptr;
     QDialogButtonBox* buttons = nullptr;
     buildDialogFrame(this, QString::fromUtf8("Услуга мастера"),
         QString::fromUtf8("Цена и длительность «Авто» означают: базовая цена × коэффициент уровня и стандартная длительность."),
         &form, &buttons, QString::fromUtf8("Сохранить"));
-    serviceCombo = new QComboBox;
     for (const auto& service : context->shop().getServices()) {
         serviceCombo->addItem(qs(service->getName()) + "  ·  " + money(service->getPrice()), service->getId());
         if (preset && service->getId() == preset->getId()) serviceCombo->setCurrentIndex(serviceCombo->count() - 1);
     }
-    priceSpin = new QDoubleSpinBox;
+    priceSpin = makeQt<QDoubleSpinBox>();
     priceSpin->setRange(0.0, 10000.0);
     priceSpin->setDecimals(2);
     priceSpin->setSuffix(" BYN");
     priceSpin->setSpecialValueText(QString::fromUtf8("Авто"));
-    durationSpin = new QSpinBox;
+    durationSpin = makeQt<QSpinBox>();
     durationSpin->setRange(0, MAX_SERVICE_MINUTES);
     durationSpin->setSingleStep(5);
     durationSpin->setSuffix(QString::fromUtf8(" мин"));
@@ -327,7 +301,7 @@ void OfferDialog::accept() {
     catch (const InvalidDataException&) {
         showError(this, context->shop());
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, context->shop());
         QDialog::reject();
     }

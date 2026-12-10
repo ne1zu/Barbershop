@@ -34,7 +34,7 @@ public:
     std::string getPasswordHash() const;
     bool checkPassword(std::string_view password) const;
     void setPassword(std::string_view password);
-    void setPasswordHash(const std::string& hash);
+    void setPasswordHash(std::string_view hash);
     const std::vector<std::string>& getNotes() const;
 
     bool isBanned() const;
@@ -58,6 +58,7 @@ public:
     double getPriceFactor() const override;
     void printInfo(std::ostream& os) const override;
 
-    friend std::istream& operator>>(std::istream& is, Client& client);
+    friend std::istream& operator>>(std::istream& is, Client& client) { return client.readFrom(is); }
+    std::istream& readFrom(std::istream& is);
     friend void printClientCard(std::ostream& os, const Client& client, bool staffView);
 };

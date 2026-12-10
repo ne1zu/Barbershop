@@ -30,8 +30,7 @@ namespace {
 }
 
 ScheduleGrid::ScheduleGrid(Barbershop& shopValue, QWidget* parent)
-    : QWidget(parent), shop(shopValue), day(DateTime::now()), showCancelled(false), selectedId(-1),
-    startMinute(10 * 60), endMinute(20 * 60), columnWidthValue(MIN_COLUMN_WIDTH) {
+    : QWidget(parent), shop(shopValue), columnWidthValue(MIN_COLUMN_WIDTH) {
     setMinimumHeight(360);
     setMouseTracking(false);
     bar = new QScrollBar(Qt::Vertical, this);
@@ -221,9 +220,9 @@ void ScheduleGrid::wheelEvent(QWheelEvent* event) {
 
 void ScheduleGrid::mousePressEvent(QMouseEvent* event) {
     if (!(event->button() & Qt::LeftButton)) return;
-    int screenX = static_cast<int>(event->position().x());
+    auto screenX = static_cast<int>(event->position().x());
     int x = screenX + hbar->value();
-    int y = static_cast<int>(event->position().y());
+    auto y = static_cast<int>(event->position().y());
     if (y < HEADER_HEIGHT || screenX < TIME_WIDTH) return;
     int contentY = y - HEADER_HEIGHT + bar->value();
     int found = -1;
@@ -240,9 +239,9 @@ void ScheduleGrid::mousePressEvent(QMouseEvent* event) {
 
 void ScheduleGrid::mouseDoubleClickEvent(QMouseEvent* event) {
     if (!(event->button() & Qt::LeftButton)) return;
-    int screenX = static_cast<int>(event->position().x());
+    auto screenX = static_cast<int>(event->position().x());
     int x = screenX + hbar->value();
-    int y = static_cast<int>(event->position().y());
+    auto y = static_cast<int>(event->position().y());
     if (y < HEADER_HEIGHT || screenX < TIME_WIDTH) return;
     int contentY = y - HEADER_HEIGHT + bar->value();
     for (const Block& block : blocks) {
@@ -251,8 +250,9 @@ void ScheduleGrid::mouseDoubleClickEvent(QMouseEvent* event) {
     int column = columnAt(x);
     if (column < 0) return;
     int minute = startMinute + contentY / ROW_HEIGHT * GRID_STEP_MINUTES;
-    if (minute >= endMinute) return;
-    emit emptySlotActivated(masterIds[column], minute);
+    if (minute < endMinute) {
+        emit emptySlotActivated(masterIds[column], minute);
+    }
 }
 
 void ScheduleGrid::paintEvent(QPaintEvent*) {
@@ -306,7 +306,7 @@ void ScheduleGrid::paintHeader(QPainter& painter) {
         bool dayOff = master->getDayOff() == day.dayOfWeek();
         painter.setPen(dayOff ? QColor("#ef6b70") : QColor("#8e8e97"));
         QString info = dayOff ? QString::fromUtf8("Выходной")
-            : levelText(master->classify()) + QString::fromUtf8("  ★ ") + QString::number(master->getRating(), 'f', 1);
+            : levelText(master->classify()) + QString::fromUtf8("  ") + ratingShort(shop, *master);
         QFontMetrics infoMetrics(infoFont);
         painter.drawText(QRect(textX, 31, textWidth, 16), Qt::AlignLeft | Qt::AlignVCenter,
             infoMetrics.elidedText(info, Qt::ElideRight, textWidth));
@@ -330,7 +330,7 @@ void ScheduleGrid::paintBody(QPainter& painter) {
     painter.setClipRect(QRect(TIME_WIDTH, HEADER_HEIGHT, std::max(0, viewportWidth() - TIME_WIDTH), viewportHeight()));
     painter.translate(-hbar->value(), HEADER_HEIGHT - bar->value());
 
-    int columns = static_cast<int>(masterIds.size());
+    auto columns = static_cast<int>(masterIds.size());
     int bodyHeight = contentHeight();
 
     for (int i = 0; i < columns; ++i) {
@@ -410,7 +410,7 @@ void ScheduleGrid::paintBody(QPainter& painter) {
     painter.restore();
 }
 
-void ScheduleGrid::paintBlock(QPainter& painter, const Block& block) {
+void ScheduleGrid::paintBlock(QPainter& painter, const Block& block) const {
     std::shared_ptr<Appointment> appointment = findAppointmentById(shop, block.appointmentId);
     if (!appointment) return;
 

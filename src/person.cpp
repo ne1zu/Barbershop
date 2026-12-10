@@ -27,7 +27,8 @@ void Person::printInfo(std::ostream& os) const {
     os << "#" << id << " | Name: " << name << " | Phone: " << phone;
 }
 
-std::ostream& operator<<(std::ostream& os, const Person& entity) {
+std::ostream& Person::writeTo(std::ostream& os) const {
+    const Person& entity = *this;
     entity.printInfo(os);
     return os;
 }

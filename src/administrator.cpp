@@ -67,7 +67,8 @@ void Administrator::printInfo(std::ostream& os) const {
     os << " | Login: " << login << " | Position: " << position;
 }
 
-std::istream& operator>>(std::istream& is, Administrator& admin) {
+std::istream& Administrator::readFrom(std::istream& is) {
+    Administrator& admin = *this;
     Administrator probe;
     std::string nameValue = askText(is, "Enter Administrator Name: ", probe, &Administrator::setName);
     std::string phoneValue = askText(is, "Enter Phone (+375XXXXXXXXX): ", probe, &Administrator::setPhone);

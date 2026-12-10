@@ -15,7 +15,7 @@ private:
     bool isValidIndex(int index) const;
 
 public:
-    typedef typename std::vector<std::shared_ptr<T>>::const_iterator ConstIterator;
+    using ConstIterator = typename std::vector<std::shared_ptr<T>>::const_iterator;
 
     Collection() = default;
 

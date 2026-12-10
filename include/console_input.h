@@ -1,5 +1,7 @@
 #pragma once
+#include <functional>
 #include <iostream>
+#include <type_traits>
 #include <string>
 #include <string_view>
 #include "datetime.h"
@@ -20,12 +22,12 @@ DateTime readDate(const std::string& prompt);
 DateTime readDateTime(const std::string& prompt);
 int readClock(const std::string& prompt);
 
-template <typename T, typename Base>
-std::string askText(std::istream& is, const std::string& prompt, T& probe, void (Base::*setter)(std::string_view)) {
+template <typename T, typename Setter>
+std::string askText(std::istream& is, const std::string& prompt, T& probe, Setter setter) {
     while (true) {
         std::string text = readTextFrom(is, prompt);
         try {
-            (probe.*setter)(text);
+            std::invoke(setter, probe, std::string_view(text));
             return text;
         }
         catch (const InvalidDataException& error) {
@@ -34,8 +36,17 @@ std::string askText(std::istream& is, const std::string& prompt, T& probe, void 
     }
 }
 
-template <typename T, typename Base, typename Value>
-Value askNumber(std::istream& is, const std::string& prompt, T& probe, void (Base::*setter)(Value)) {
+template <typename Setter>
+struct SetterArgument;
+
+template <typename Owner, typename Argument>
+struct SetterArgument<void (Owner::*)(Argument)> {
+    using type = std::remove_cv_t<std::remove_reference_t<Argument>>;
+};
+
+template <typename T, typename Setter>
+auto askNumber(std::istream& is, const std::string& prompt, T& probe, Setter setter) {
+    using Value = typename SetterArgument<Setter>::type;
     while (true) {
         std::string text = readTextFrom(is, prompt);
         Value value{};
@@ -44,7 +55,7 @@ Value askNumber(std::istream& is, const std::string& prompt, T& probe, void (Bas
             continue;
         }
         try {
-            (probe.*setter)(value);
+            std::invoke(setter, probe, value);
             return value;
         }
         catch (const InvalidDataException& error) {

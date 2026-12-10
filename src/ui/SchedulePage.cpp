@@ -1,4 +1,5 @@
 #include "SchedulePage.h"
+#include "QtOwnership.h"
 #include <array>
 #include <QCheckBox>
 #include <QDateEdit>
@@ -13,24 +14,24 @@
 #include "UiUtils.h"
 
 SchedulePage::SchedulePage(AppContext* contextValue, QWidget* parent)
-    : PageBase(contextValue, parent), selectedId(-1) {
-    QVBoxLayout* root = new QVBoxLayout(this);
+    : PageBase(contextValue, parent) {
+    auto* root = new QVBoxLayout(this);
     root->setContentsMargins(28, 20, 28, 24);
     root->setSpacing(14);
 
-    QHBoxLayout* toolbar = new QHBoxLayout;
+    auto* toolbar = makeQt<QHBoxLayout>();
     toolbar->setSpacing(8);
     QPushButton* prev = makeButton("‹", "ghost");
     prev->setObjectName("arrowButton");
     QPushButton* next = makeButton("›", "ghost");
     next->setObjectName("arrowButton");
-    dateEdit = new QDateEdit(QDate::currentDate());
+    dateEdit = makeQt<QDateEdit>(QDate::currentDate());
     dateEdit->setCalendarPopup(true);
     dateEdit->setDisplayFormat("dd.MM.yyyy");
     dateEdit->setMinimumWidth(140);
     QPushButton* today = makeButton(QString::fromUtf8("Сегодня"), "ghost");
     weekdayLabel = makeLabel(QString(), "sectionTitle");
-    cancelledCheck = new QCheckBox(QString::fromUtf8("Показывать отменённые и неявки"));
+    cancelledCheck = makeQt<QCheckBox>(QString::fromUtf8("Показывать отменённые и неявки"));
     toolbar->addWidget(prev);
     toolbar->addWidget(dateEdit);
     toolbar->addWidget(next);
@@ -41,7 +42,7 @@ SchedulePage::SchedulePage(AppContext* contextValue, QWidget* parent)
     toolbar->addWidget(cancelledCheck);
     root->addLayout(toolbar);
 
-    QHBoxLayout* legend = new QHBoxLayout;
+    auto* legend = makeQt<QHBoxLayout>();
     legend->setSpacing(8);
     legend->addWidget(makeLabel(QString::fromUtf8("Двойной клик по свободному времени создаёт запись"), "mutedSmall"));
     legend->addStretch(1);
@@ -50,9 +51,9 @@ SchedulePage::SchedulePage(AppContext* contextValue, QWidget* parent)
     legend->addWidget(allMastersButton);
     root->addLayout(legend);
 
-    QHBoxLayout* content = new QHBoxLayout;
+    auto* content = makeQt<QHBoxLayout>();
     content->setSpacing(16);
-    grid = new ScheduleGrid(shop());
+    grid = makeQt<ScheduleGrid>(shop());
     content->addWidget(grid, 1);
     buildDetails();
     content->addWidget(detailsCard);
@@ -78,7 +79,7 @@ QString SchedulePage::title() const { return QString::fromUtf8("Журнал з�
 void SchedulePage::buildDetails() {
     detailsCard = makeCard();
     detailsCard->setFixedWidth(330);
-    QVBoxLayout* outer = new QVBoxLayout(detailsCard);
+    auto* outer = new QVBoxLayout(detailsCard);
     outer->setContentsMargins(20, 20, 20, 20);
     outer->setSpacing(10);
 
@@ -88,12 +89,12 @@ void SchedulePage::buildDetails() {
     emptyLabel->setWordWrap(true);
     outer->addWidget(emptyLabel, 1);
 
-    detailsBox = new QWidget;
-    QVBoxLayout* box = new QVBoxLayout(detailsBox);
+    detailsBox = makeQt<QWidget>();
+    auto* box = new QVBoxLayout(detailsBox);
     box->setContentsMargins(0, 0, 0, 0);
     box->setSpacing(8);
 
-    QHBoxLayout* badges = new QHBoxLayout;
+    auto* badges = makeQt<QHBoxLayout>();
     statusBadge = makeBadge(QString(), "pending");
     paidBadge = makeBadge(QString::fromUtf8("Оплачено"), "paid");
     badges->addWidget(statusBadge);
@@ -115,14 +116,14 @@ void SchedulePage::buildDetails() {
     box->addWidget(makeInfoRow(QString::fromUtf8("Скидка клиента"), &discountValue));
     box->addSpacing(6);
     box->addWidget(makeLabel(QString::fromUtf8("ЗАМЕТКИ О КЛИЕНТЕ · ТОЛЬКО ДЛЯ ПЕРСОНАЛА"), "statTitle"));
-    QWidget* notesHost = new QWidget;
+    auto* notesHost = makeQt<QWidget>();
     notesLayout = new QVBoxLayout(notesHost);
     notesLayout->setContentsMargins(0, 0, 0, 0);
     notesLayout->setSpacing(6);
     box->addWidget(notesHost);
     box->addStretch(1);
 
-    QGridLayout* buttons = new QGridLayout;
+    auto* buttons = makeQt<QGridLayout>();
     buttonsGrid = buttons;
     buttons->setSpacing(8);
     confirmButton = makeButton(QString::fromUtf8("Подтвердить"), "success");
@@ -223,9 +224,10 @@ void SchedulePage::arrangeButtons() {
 }
 
 void SchedulePage::afterAction(bool changed) {
-    if (!changed) return;
-    emit dataChanged();
-    refresh();
+    if (changed) {
+        emit dataChanged();
+        refresh();
+    }
 }
 
 void SchedulePage::onPrevDay() { dateEdit->setDate(dateEdit->date().addDays(-1)); }

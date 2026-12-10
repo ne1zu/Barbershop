@@ -1,4 +1,5 @@
 #include "RescheduleDialog.h"
+#include "QtOwnership.h"
 #include <QComboBox>
 #include <QDateEdit>
 #include <QDialogButtonBox>
@@ -25,10 +26,10 @@ namespace {
 
 RescheduleDialog::RescheduleDialog(AppContext* contextValue, const std::shared_ptr<Appointment>& appointmentValue,
     QWidget* parent)
-    : QDialog(parent), context(contextValue), appointment(appointmentValue) {
+    : QDialog(parent), context(contextValue), appointment(appointmentValue), timeCombo(makeQt<QComboBox>()) {
     setWindowTitle(QString::fromUtf8("Перенос записи"));
     setMinimumWidth(460);
-    QVBoxLayout* root = new QVBoxLayout(this);
+    auto* root = new QVBoxLayout(this);
     root->setContentsMargins(26, 24, 26, 22);
     root->setSpacing(14);
     root->addWidget(makeLabel(QString::fromUtf8("Перенос записи"), "loginTitle"));
@@ -39,19 +40,18 @@ RescheduleDialog::RescheduleDialog(AppContext* contextValue, const std::shared_p
     info->setWordWrap(true);
     root->addWidget(info);
 
-    QFormLayout* form = new QFormLayout;
+    auto* form = makeQt<QFormLayout>();
     form->setSpacing(10);
-    dateEdit = new QDateEdit(toQDate(appointment->getStart()));
+    dateEdit = makeQt<QDateEdit>(toQDate(appointment->getStart()));
     dateEdit->setCalendarPopup(true);
     dateEdit->setDisplayFormat("dd.MM.yyyy");
     dateEdit->setMinimumDate(QDate::currentDate());
-    timeCombo = new QComboBox;
     form->addRow(makeLabel(QString::fromUtf8("НОВАЯ ДАТА"), "fieldLabel"), dateEdit);
     form->addRow(makeLabel(QString::fromUtf8("НОВОЕ ВРЕМЯ"), "fieldLabel"), timeCombo);
     root->addLayout(form);
     root->addStretch(1);
 
-    QDialogButtonBox* buttons = new QDialogButtonBox;
+    auto* buttons = makeQt<QDialogButtonBox>();
     okButton = makeButton(QString::fromUtf8("Перенести"), "primary");
     QPushButton* cancel = makeButton(QString::fromUtf8("Отмена"), "ghost");
     buttons->addButton(okButton, QDialogButtonBox::AcceptRole);
@@ -119,7 +119,7 @@ void RescheduleDialog::accept() {
         showError(this, shop);
         fillTimes();
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop);
         QDialog::reject();
     }

@@ -1,4 +1,5 @@
 #include "AppointmentsPage.h"
+#include "QtOwnership.h"
 #include <array>
 #include <QComboBox>
 #include <QDateEdit>
@@ -12,28 +13,26 @@
 #include "UiUtils.h"
 
 AppointmentsPage::AppointmentsPage(AppContext* contextValue, QWidget* parent)
-    : PageBase(contextValue, parent), loading(false) {
-    QVBoxLayout* root = new QVBoxLayout(this);
+    : PageBase(contextValue, parent), modeCombo(makeQt<QComboBox>()), masterCombo(makeQt<QComboBox>()),
+        sortCombo(makeQt<QComboBox>()) {
+    auto* root = new QVBoxLayout(this);
     root->setContentsMargins(28, 20, 28, 24);
     root->setSpacing(14);
 
-    QHBoxLayout* filters = new QHBoxLayout;
+    auto* filters = makeQt<QHBoxLayout>();
     filters->setSpacing(10);
-    modeCombo = new QComboBox;
     modeCombo->addItem(QString::fromUtf8("Активные записи"), 0);
     modeCombo->addItem(QString::fromUtf8("Все записи"), 1);
     modeCombo->addItem(QString::fromUtf8("На выбранную дату"), 2);
-    dateEdit = new QDateEdit(QDate::currentDate());
+    dateEdit = makeQt<QDateEdit>(QDate::currentDate());
     dateEdit->setCalendarPopup(true);
     dateEdit->setDisplayFormat("dd.MM.yyyy");
     dateEdit->setEnabled(false);
     dateEdit->setMinimumWidth(150);
-    masterCombo = new QComboBox;
     masterCombo->setMinimumWidth(220);
     filters->addWidget(modeCombo);
     filters->addWidget(dateEdit);
     filters->addWidget(masterCombo);
-    sortCombo = new QComboBox;
     sortCombo->setMinimumWidth(260);
     addSortItems(sortCombo);
     filters->addWidget(sortCombo);
@@ -55,7 +54,7 @@ AppointmentsPage::AppointmentsPage(AppContext* contextValue, QWidget* parent)
     useBadgeColumn(table, 9);
     root->addWidget(table, 1);
 
-    QHBoxLayout* buttons = new QHBoxLayout;
+    auto* buttons = makeQt<QHBoxLayout>();
     buttons->setSpacing(8);
     confirmButton = makeButton(QString::fromUtf8("Подтвердить"), "success");
     arrivedButton = makeButton(QString::fromUtf8("Пришёл"), "success");
@@ -127,8 +126,7 @@ void AppointmentsPage::onFilterChanged() {
 
 void AppointmentsPage::fillTable() {
     int keepId = -1;
-    std::shared_ptr<Appointment> previous = selected();
-    if (previous) keepId = previous->getId();
+    if (const std::shared_ptr<Appointment> previous = selected(); previous) keepId = previous->getId();
 
     table->setUpdatesEnabled(false);
     table->clearContents();
@@ -184,9 +182,10 @@ void AppointmentsPage::onSelectionChanged() {
 }
 
 void AppointmentsPage::afterAction(bool changed) {
-    if (!changed) return;
-    emit dataChanged();
-    fillTable();
+    if (changed) {
+        emit dataChanged();
+        fillTable();
+    }
 }
 
 void AppointmentsPage::onConfirm() {

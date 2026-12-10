@@ -15,7 +15,7 @@ class AppContext {
 private:
     Barbershop& shopRef;
     std::shared_ptr<Person> currentUser;
-    Role currentRole;
+    Role currentRole = Role::Client;
 
 public:
     AppContext(Barbershop& shopValue, std::shared_ptr<Person> user);
@@ -38,4 +38,6 @@ public:
 
 void showError(QWidget* parent, const Barbershop& shop);
 void showInfo(QWidget* parent, const QString& title, const QString& text);
+void showWarning(QWidget* parent, const QString& title, const QString& text);
+void showSuccess(QWidget* parent, const QString& title, const QString& text);
 bool askConfirm(QWidget* parent, const QString& title, const QString& text, const QString& yesText = QString());

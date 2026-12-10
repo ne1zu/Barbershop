@@ -1,20 +1,23 @@
 #include "logger.h"
+#include <chrono>
 #include <ctime>
+#include <iomanip>
+#include <sstream>
 #include <fstream>
 #include <iostream>
 
 namespace {
     std::string currentTimestamp() {
-        std::time_t now = std::time(nullptr);
+        std::time_t now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
         std::tm local = {};
 #ifdef _WIN32
         localtime_s(&local, &now);
 #else
         localtime_r(&now, &local);
 #endif
-        char buffer[32];
-        std::strftime(buffer, sizeof(buffer), "%Y-%m-%d %H:%M:%S", &local);
-        return buffer;
+        std::ostringstream out;
+        out << std::put_time(&local, "%Y-%m-%d %H:%M:%S");
+        return out.str();
     }
 
     std::string makeSingleLine(std::string text) {
@@ -25,7 +28,8 @@ namespace {
     }
 }
 
-Logger::Logger(const std::string& filenameValue) : filename(filenameValue), failureReported(false) {}
+Logger::Logger(const std::string& filenameValue)
+    : filename(filenameValue) {}
 
 std::string Logger::makeLine(const std::string& event, const std::string& details) {
     std::string line = currentTimestamp() + " | " + event;

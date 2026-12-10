@@ -99,8 +99,7 @@ bool Master::worksAt(const DateTime& start, int duration) const {
 
 void Master::setOffer(std::shared_ptr<Service> service, double customPrice, int customDuration) {
     if (!service) throw NullObjectException("Master::setOffer", "service");
-    std::shared_ptr<MasterService> existing = findOffer(service->getId());
-    if (existing) {
+    if (std::shared_ptr<MasterService> existing = findOffer(service->getId()); existing) {
         existing->setCustomPrice(customPrice);
         existing->setCustomDuration(customDuration);
         return;
@@ -166,14 +165,14 @@ void Master::printInfo(std::ostream& os) const {
         << " years | Rating: " << rating;
 }
 
-std::istream& operator>>(std::istream& is, Master& master) {
+std::istream& Master::readFrom(std::istream& is) {
+    Master& master = *this;
     Master probe;
     std::string nameValue = askText(is, "Enter Master Name: ", probe, &Master::setName);
     std::string phoneValue = askText(is, "Enter Phone (+375XXXXXXXXX): ", probe, &Master::setPhone);
     std::string loginValue = askText(is, "Enter Login: ", probe, &Master::setLogin);
     std::string passwordValue = askText(is, "Enter Password: ", probe, &Master::setPassword);
     int experienceValue = askNumber(is, "Enter Experience (years): ", probe, &Master::setExperience);
-    double ratingValue = askNumber(is, "Enter Rating (0-5): ", probe, &Master::setRating);
-    master = Master(nameValue, phoneValue, loginValue, passwordValue, experienceValue, ratingValue);
+    master = Master(nameValue, phoneValue, loginValue, passwordValue, experienceValue, 0.0);
     return is;
 }

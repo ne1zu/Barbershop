@@ -1,3 +1,5 @@
+#include <chrono>
+#include <array>
 #include "datetime.h"
 #include <ctime>
 #include <iomanip>
@@ -54,7 +56,7 @@ int DateTime::getMinute() const { return minute; }
 bool DateTime::isValidDate(int dayValue, int monthValue, int yearValue) {
     if (yearValue < MIN_YEAR || yearValue > MAX_YEAR) return false;
     if (monthValue < 1 || monthValue > 12) return false;
-    int daysInMonth[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    constexpr std::array<int, 12> daysInMonth = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
     bool leap = (yearValue % 4 == 0 && yearValue % 100 != 0) || (yearValue % 400 == 0);
     int limit = daysInMonth[monthValue - 1];
     if (monthValue == 2 && leap) limit = 29;
@@ -81,7 +83,7 @@ bool DateTime::parseTime(std::string_view text, int& hourValue, int& minuteValue
 }
 
 DateTime DateTime::now() {
-    std::time_t current = std::time(nullptr);
+    std::time_t current = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
     std::tm local = {};
 #ifdef _WIN32
     localtime_s(&local, &current);
@@ -93,7 +95,7 @@ DateTime DateTime::now() {
 
 DateTime DateTime::fromMinutes(long long totalMinutes) {
     long long days = totalMinutes / MINUTES_IN_DAY;
-    int minutesOfDay = static_cast<int>(totalMinutes % MINUTES_IN_DAY);
+    auto minutesOfDay = static_cast<int>(totalMinutes % MINUTES_IN_DAY);
     int yearValue = 0;
     int monthValue = 0;
     int dayValue = 0;
@@ -116,7 +118,7 @@ int DateTime::dayOfWeek() const {
 }
 
 std::string DateTime::dayName() const {
-    const char* const names[] = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
+    static constexpr std::array<const char*, 7> names = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
     return names[dayOfWeek()];
 }
 
@@ -155,12 +157,14 @@ bool DateTime::operator>(const DateTime& other) const { return toMinutes() > oth
 bool DateTime::operator<=(const DateTime& other) const { return !(*this > other); }
 bool DateTime::operator>=(const DateTime& other) const { return !(*this < other); }
 
-std::ostream& operator<<(std::ostream& os, const DateTime& value) {
+std::ostream& DateTime::writeTo(std::ostream& os) const {
+    const DateTime& value = *this;
     os << value.toString();
     return os;
 }
 
-std::istream& operator>>(std::istream& is, DateTime& value) {
+std::istream& DateTime::readFrom(std::istream& is) {
+    DateTime& value = *this;
     std::string dateText;
     std::string timeText;
     if (!(is >> dateText >> timeText)) return is;

@@ -72,7 +72,7 @@ public:
 class DataPage : public PageBase {
     Q_OBJECT
 
-private slots:
+private :
     void onReport();
 
 public:

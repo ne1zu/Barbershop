@@ -1,5 +1,5 @@
 #pragma once
-#include <iterator>
+#include <array>
 #include <QColor>
 #include <QPalette>
 #include <QString>
@@ -7,7 +7,7 @@
 namespace Style {
 
 inline QString applyTokens(QString text) {
-    const char* const tokens[][2] = {
+    static constexpr std::array<std::array<const char*, 2>, 18> tokens = {{
         { "@ACCENTHOVER", "#f1dcbd" },
         { "@ACCENTDARK", "#1b1509" },
         { "@ACCENT", "#e6c9a2" },
@@ -26,10 +26,9 @@ inline QString applyTokens(QString text) {
         { "@DANGERBG", "#2a1517" },
         { "@DANGER", "#ef6b70" },
         { "@SUCCESS", "#46c28e" }
-    };
-    const int count = static_cast<int>(std::size(tokens));
-    for (int i = 0; i < count; ++i) {
-        text.replace(QString::fromLatin1(tokens[i][0]), QString::fromLatin1(tokens[i][1]));
+    }};
+    for (const auto& token : tokens) {
+        text.replace(QString::fromLatin1(token[0]), QString::fromLatin1(token[1]));
     }
     return text;
 }
@@ -75,6 +74,11 @@ QInputDialog QLabel { color: @TEXT; }
 #ladderActive { color: @ACCENT; font-weight: 700; padding: 2px 0; }
 #noteLine { background: @INPUT; border: 1px solid @BORDERSOFT; border-radius: 8px; padding: 10px 14px; }
 #scoreValue { font-size: 22px; font-weight: 700; color: @ACCENT; }
+#stars { color: #f0c850; font-size: 14px; }
+#starsLarge { color: #f0c850; font-size: 20px; }
+#reviewCard { background: @CARD2; border: 1px solid @BORDERSOFT; border-radius: 10px; }
+#reviewText { color: @TEXT; font-size: 13px; }
+#ratingHint { color: @ACCENT; font-size: 13px; font-weight: 600; }
 #rankBubble { background: @CARD2; border: 1px solid @BORDER; border-radius: 16px; font-weight: 700; color: @ACCENT; }
 
 #card { background: @CARD; border: 1px solid @BORDERSOFT; border-radius: 14px; }
@@ -117,6 +121,10 @@ QPushButton#navButton:checked { background: @SELECT; color: @ACCENT; border-left
 QPushButton#chip { padding: 8px 0px; background: @INPUT; border: 1px solid @BORDER; border-radius: 8px; font-weight: 600; min-width: 62px; }
 QPushButton#chip:hover { border: 1px solid @ACCENT; }
 QPushButton#chip:checked { background: @ACCENT; color: @ACCENTDARK; border: 1px solid @ACCENT; }
+
+QPushButton#starButton { padding: 2px 4px; min-width: 46px; max-width: 46px; font-size: 30px; background: transparent; border: none; color: #4a4a52; }
+QPushButton#starButton:hover { background: transparent; border: none; color: #f6dd8a; }
+QPushButton#starButton[lit="true"] { color: #f0c850; }
 
 QPushButton#arrowButton { padding: 6px 0px; min-width: 34px; max-width: 34px; font-size: 16px; }
 )QSS");

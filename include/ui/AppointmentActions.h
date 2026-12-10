@@ -25,11 +25,11 @@ struct ActionState {
 namespace actions {
     ActionState stateFor(const AppContext* ctx, const std::shared_ptr<Appointment>& appointment);
 
-    bool confirm(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
+    bool confirm(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
     bool markArrived(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
     bool markNoShow(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
     bool cancel(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
     bool reschedule(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
-    bool pay(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
-    bool remove(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
+    bool pay(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
+    bool remove(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
 }

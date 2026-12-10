@@ -9,8 +9,8 @@
 #include "exceptions/invalid_data_exception.h"
 
 namespace {
-    typedef std::vector<std::shared_ptr<Appointment>> AppointmentList;
-    typedef std::unordered_map<int, AppointmentList> AppointmentsByMaster;
+    using AppointmentList = std::vector<std::shared_ptr<Appointment>>;
+    using AppointmentsByMaster = std::unordered_map<int, AppointmentList>;
 
     AppointmentsByMaster groupByMaster(const Collection<Appointment>& appointments) {
         AppointmentsByMaster groups;

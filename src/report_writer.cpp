@@ -1,5 +1,7 @@
 #include "report_writer.h"
 #include <fstream>
+#include <iomanip>
+#include <sstream>
 #include "predicates.h"
 #include "statistics.h"
 #include "utils.h"
@@ -52,16 +54,34 @@ namespace {
 
     void writeClients(std::ostream& os, const ShopStatistics& stats) {
         os << "=== КЛИЕНТЫ ПО УРОВНЯМ ===\n";
-        for (const auto& entry : stats.clientsByLevel) os << levelTitle(entry.first) << ": " << entry.second << "\n";
+        for (const auto& [level, count] : stats.clientsByLevel) os << levelTitle(level) << ": " << count << "\n";
         os << "Обслужено клиентов: " << stats.servedClients << " | Новых: " << stats.newClients
             << " | Заблокировано: " << stats.bannedClients << "\n\n";
+    }
+
+    std::string oneDecimal(double value) {
+        std::ostringstream out;
+        out << std::fixed << std::setprecision(1) << value;
+        return out.str();
+    }
+
+    void writeReviews(std::ostream& os, const ShopStatistics& stats) {
+        os << "=== ОТЗЫВЫ КЛИЕНТОВ ===\n";
+        os << "Всего отзывов: " << stats.reviewsCount;
+        if (stats.reviewsCount > 0) os << " | Средняя оценка: " << oneDecimal(stats.averageRating);
+        os << "\n\n";
+    }
+
+    std::string formatRating(double rating, int reviewsCount) {
+        if (reviewsCount == 0) return "нет отзывов";
+        return oneDecimal(rating) + ", отзывов " + std::to_string(reviewsCount);
     }
 
     void writeMasters(std::ostream& os, const Barbershop& shop) {
         os << "=== МАСТЕРА ===\n";
         for (const auto& master : shop.getMasters()) {
             MasterStatistics stats = calculateMasterStatistics(shop, *master);
-            os << master->getName() << " [" << levelTitle(master->classify()) << ", рейтинг " << master->getRating() << "] выручка "
+            os << master->getName() << " [" << levelTitle(master->classify()) << ", рейтинг " << formatRating(master->getRating(), stats.reviewsCount) << "] выручка "
                 << formatMoney(stats.revenue) << ", визитов " << stats.arrived << ", уникальных клиентов "
                 << stats.uniqueClients << ", предстоит " << stats.upcoming << "\n";
         }
@@ -89,6 +109,7 @@ void ReportWriter::writeReport(const Barbershop& shop) const {
     writeFinance(file, stats);
     writeStatuses(file, stats);
     writeClients(file, stats);
+    writeReviews(file, stats);
     writeMasters(file, shop);
     writeAppointmentList(file, "ПРЕДСТОЯЩИЕ ЗАПИСИ", findAll(shop.getAppointments(), isActiveAppointment));
     writeAppointmentList(file, "ВИЗИТЫ, ОЖИДАЮЩИЕ ОПЛАТЫ", findAll(shop.getAppointments(), isUnpaidArrived));

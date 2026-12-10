@@ -49,6 +49,8 @@ public:
     bool operator<=(const DateTime& other) const;
     bool operator>=(const DateTime& other) const;
 
-    friend std::ostream& operator<<(std::ostream& os, const DateTime& value);
-    friend std::istream& operator>>(std::istream& is, DateTime& value);
+    friend std::ostream& operator<<(std::ostream& os, const DateTime& value) { return value.writeTo(os); }
+    std::ostream& writeTo(std::ostream& os) const;
+    friend std::istream& operator>>(std::istream& is, DateTime& value) { return value.readFrom(is); }
+    std::istream& readFrom(std::istream& is);
 };

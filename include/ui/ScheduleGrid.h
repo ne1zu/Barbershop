@@ -19,12 +19,12 @@ private:
     };
 
     Barbershop& shop;
-    DateTime day;
-    bool showCancelled;
+    DateTime day = DateTime::now();
+    bool showCancelled = false;
     int onlyMasterId = -1;
-    int selectedId;
-    int startMinute;
-    int endMinute;
+    int selectedId = -1;
+    int startMinute = 10 * 60;
+    int endMinute = 20 * 60;
     int columnWidthValue;
     std::vector<int> masterIds;
     std::vector<Block> blocks;
@@ -48,7 +48,7 @@ private:
     void scrollToDefault();
     void paintHeader(QPainter& painter);
     void paintBody(QPainter& painter);
-    void paintBlock(QPainter& painter, const Block& block);
+    void paintBlock(QPainter& painter, const Block& block) const;
 
 private slots:
     void onScroll();

@@ -10,9 +10,11 @@ class CatalogPage : public PageBase {
 private:
     QVBoxLayout* listLayout;
     QButtonGroup* bookGroup;
+    QButtonGroup* reviewsGroup;
 
 private slots:
     void onBookClicked(int masterId);
+    void onReviewsClicked(int masterId);
 
 public:
     explicit CatalogPage(AppContext* contextValue, QWidget* parent = nullptr);

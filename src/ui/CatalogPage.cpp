@@ -1,4 +1,5 @@
 #include "CatalogPage.h"
+#include "QtOwnership.h"
 #include <QButtonGroup>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -7,44 +8,58 @@
 #include <QScrollArea>
 #include <QTableWidget>
 #include <QVBoxLayout>
+#include "ReviewDialogs.h"
 #include "UiUtils.h"
 
 CatalogPage::CatalogPage(AppContext* contextValue, QWidget* parent) : PageBase(contextValue, parent) {
-    QVBoxLayout* outer = new QVBoxLayout(this);
+    auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(28, 20, 20, 20);
-    QScrollArea* scroll = new QScrollArea;
+    auto* scroll = makeQt<QScrollArea>();
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     outer->addWidget(scroll);
-    QWidget* inner = new QWidget;
+    auto* inner = makeQt<QWidget>();
     scroll->setWidget(inner);
     listLayout = new QVBoxLayout(inner);
     listLayout->setContentsMargins(0, 0, 8, 0);
     listLayout->setSpacing(16);
     bookGroup = new QButtonGroup(this);
     connect(bookGroup, &QButtonGroup::idClicked, this, &CatalogPage::onBookClicked);
+    reviewsGroup = new QButtonGroup(this);
+    connect(reviewsGroup, &QButtonGroup::idClicked, this, &CatalogPage::onReviewsClicked);
 }
 
-QString CatalogPage::title() const { return QString::fromUtf8("Мастера и услуги"); }
+QString CatalogPage::title() const {
+    return ctx()->isClient() ? QString::fromUtf8("Мастера и услуги") : QString::fromUtf8("Мастера и отзывы");
+}
 
 void CatalogPage::onBookClicked(int masterId) { emit bookWithMaster(masterId); }
 
+void CatalogPage::onReviewsClicked(int masterId) {
+    std::shared_ptr<Master> master = findMasterById(shop(), masterId);
+    if (!master) return;
+    ReviewListDialog dialog(ctx(), master, this);
+    dialog.exec();
+    if (dialog.hasChanges()) emit dataChanged();
+}
+
 namespace {
-    QFrame* buildMasterCard(const std::shared_ptr<Master>& master, QButtonGroup* bookGroup) {
+    QFrame* buildMasterCard(const Barbershop& shop, const std::shared_ptr<Master>& master, QButtonGroup* bookGroup,
+        QButtonGroup* reviewsGroup, bool canBook) {
         QFrame* card = makeCard();
-        QVBoxLayout* box = new QVBoxLayout(card);
+        auto* box = new QVBoxLayout(card);
         box->setContentsMargins(22, 20, 22, 20);
         box->setSpacing(14);
 
-        QHBoxLayout* head = new QHBoxLayout;
+        auto* head = makeQt<QHBoxLayout>();
         head->setSpacing(14);
         QLabel* avatar = makeLabel(initials(master->getName()), "avatar");
         avatar->setFixedSize(40, 40);
         avatar->setAlignment(Qt::AlignCenter);
         head->addWidget(avatar);
-        QVBoxLayout* names = new QVBoxLayout;
+        auto* names = makeQt<QVBoxLayout>();
         names->setSpacing(2);
-        QHBoxLayout* nameLine = new QHBoxLayout;
+        auto* nameLine = makeQt<QHBoxLayout>();
         nameLine->setSpacing(10);
         nameLine->addWidget(makeLabel(qs(master->getName()), "sectionTitle"));
         nameLine->addWidget(makeBadge(levelText(master->classify()), levelKind(master->classify())));
@@ -52,16 +67,21 @@ namespace {
         names->addLayout(nameLine);
         QString dayOff = master->getDayOff() < 0 ? QString::fromUtf8("без выходных")
             : QString::fromUtf8("выходной: ") + dayOffText(master->getDayOff());
-        names->addWidget(makeLabel(QString::fromUtf8("★ %1  ·  опыт %2 лет  ·  %3–%4  ·  %5")
-            .arg(master->getRating(), 0, 'f', 1).arg(master->getExperience())
+        names->addWidget(makeLabel(QString::fromUtf8("%1  ·  опыт %2 лет  ·  %3–%4  ·  %5")
+            .arg(ratingSummary(shop, *master)).arg(master->getExperience())
             .arg(formatClock(master->getWorkStart()), formatClock(master->getWorkEnd()), dayOff), "muted"));
         head->addLayout(names, 1);
-        QPushButton* book = makeButton(QString::fromUtf8("Записаться к мастеру"), "primary");
-        bookGroup->addButton(book, master->getId());
-        head->addWidget(book);
+        QPushButton* reviews = makeButton(QString::fromUtf8("Отзывы"), "ghost");
+        reviewsGroup->addButton(reviews, master->getId());
+        head->addWidget(reviews);
+        if (canBook) {
+            QPushButton* book = makeButton(QString::fromUtf8("Записаться к мастеру"), "primary");
+            bookGroup->addButton(book, master->getId());
+            head->addWidget(book);
+        }
         box->addLayout(head);
 
-        if (master->getOffers().getCount() == 0) {
+        if (master->getOffers().isEmpty()) {
             box->addWidget(makeLabel(QString::fromUtf8("Мастер пока не добавил услуги."), "muted"));
         }
         else {
@@ -86,14 +106,16 @@ namespace {
 void CatalogPage::refresh() {
     const QList<QAbstractButton*> old = bookGroup->buttons();
     for (QAbstractButton* button : old) bookGroup->removeButton(button);
+    const QList<QAbstractButton*> oldReviews = reviewsGroup->buttons();
+    for (QAbstractButton* button : oldReviews) reviewsGroup->removeButton(button);
     clearLayout(listLayout);
 
     for (const auto& master : shop().getMasters()) {
-        listLayout->addWidget(buildMasterCard(master, bookGroup));
+        listLayout->addWidget(buildMasterCard(shop(), master, bookGroup, reviewsGroup, ctx()->isClient()));
     }
 
     QFrame* ranges = makeCard();
-    QVBoxLayout* rangeBox = new QVBoxLayout(ranges);
+    auto* rangeBox = new QVBoxLayout(ranges);
     rangeBox->setContentsMargins(22, 20, 22, 20);
     rangeBox->setSpacing(12);
     rangeBox->addWidget(makeLabel(QString::fromUtf8("Диапазон цен по услугам"), "sectionTitle"));

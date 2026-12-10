@@ -1,4 +1,5 @@
 #include "MasterSettingsPage.h"
+#include "QtOwnership.h"
 #include <QComboBox>
 #include <QFrame>
 #include <QGridLayout>
@@ -14,22 +15,21 @@
 #include "config.h"
 
 MasterSettingsPage::MasterSettingsPage(AppContext* contextValue, QWidget* parent)
-    : PageBase(contextValue, parent), loading(false) {
-    QVBoxLayout* outer = new QVBoxLayout(this);
+    : PageBase(contextValue, parent), masterCombo(makeQt<QComboBox>()) {
+    auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(28, 20, 20, 20);
-    QScrollArea* scroll = new QScrollArea;
+    auto* scroll = makeQt<QScrollArea>();
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     outer->addWidget(scroll);
-    QWidget* inner = new QWidget;
+    auto* inner = makeQt<QWidget>();
     scroll->setWidget(inner);
-    QVBoxLayout* root = new QVBoxLayout(inner);
+    auto* root = new QVBoxLayout(inner);
     root->setContentsMargins(0, 0, 8, 0);
     root->setSpacing(16);
 
-    QHBoxLayout* top = new QHBoxLayout;
+    auto* top = makeQt<QHBoxLayout>();
     top->setSpacing(12);
-    masterCombo = new QComboBox;
     masterCombo->setMinimumWidth(300);
     masterInfo = makeLabel(QString(), "muted");
     if (ctx()->isAdmin()) top->addWidget(masterCombo);
@@ -37,10 +37,10 @@ MasterSettingsPage::MasterSettingsPage(AppContext* contextValue, QWidget* parent
     root->addLayout(top);
 
     QFrame* offersCard = makeCard();
-    QVBoxLayout* offersBox = new QVBoxLayout(offersCard);
+    auto* offersBox = new QVBoxLayout(offersCard);
     offersBox->setContentsMargins(22, 20, 22, 20);
     offersBox->setSpacing(12);
-    QHBoxLayout* offersHead = new QHBoxLayout;
+    auto* offersHead = makeQt<QHBoxLayout>();
     offersHead->addWidget(makeLabel(QString::fromUtf8("Услуги и цены"), "sectionTitle"));
     offersHead->addStretch(1);
     QPushButton* addButton = makeButton(QString::fromUtf8("+ Добавить услугу"), "primary");
@@ -57,7 +57,7 @@ MasterSettingsPage::MasterSettingsPage(AppContext* contextValue, QWidget* parent
     root->addWidget(offersCard);
 
     QFrame* scheduleCard = makeCard();
-    QGridLayout* grid = new QGridLayout(scheduleCard);
+    auto* grid = new QGridLayout(scheduleCard);
     grid->setContentsMargins(22, 20, 22, 20);
     grid->setHorizontalSpacing(16);
     grid->setVerticalSpacing(8);
@@ -65,11 +65,11 @@ MasterSettingsPage::MasterSettingsPage(AppContext* contextValue, QWidget* parent
     grid->addWidget(makeLabel(QString::fromUtf8("НАЧАЛО"), "fieldLabel"), 1, 0);
     grid->addWidget(makeLabel(QString::fromUtf8("КОНЕЦ"), "fieldLabel"), 1, 1);
     grid->addWidget(makeLabel(QString::fromUtf8("ВЫХОДНОЙ"), "fieldLabel"), 1, 2);
-    startEdit = new QTimeEdit;
+    startEdit = makeQt<QTimeEdit>();
     startEdit->setDisplayFormat("HH:mm");
-    endEdit = new QTimeEdit;
+    endEdit = makeQt<QTimeEdit>();
     endEdit->setDisplayFormat("HH:mm");
-    dayOffCombo = new QComboBox;
+    dayOffCombo = makeQt<QComboBox>();
     dayOffCombo->addItem(QString::fromUtf8("Без выходных"), -1);
     for (int day = 0; day < 7; ++day) dayOffCombo->addItem(weekdayName(day), day);
     QPushButton* saveButton = makeButton(QString::fromUtf8("Сохранить график"), "primary");
@@ -138,8 +138,8 @@ void MasterSettingsPage::fillOffers() {
         onSelectionChanged();
         return;
     }
-    masterInfo->setText(QString::fromUtf8("%1  ·  коэффициент уровня ×%2  ·  рейтинг ★ %3")
-        .arg(qs(master->getName())).arg(master->getPriceFactor(), 0, 'f', 2).arg(master->getRating(), 0, 'f', 1));
+    masterInfo->setText(QString::fromUtf8("%1  ·  коэффициент уровня ×%2  ·  рейтинг: %3")
+        .arg(qs(master->getName())).arg(master->getPriceFactor(), 0, 'f', 2).arg(ratingShort(shop(), *master)));
     for (const auto& offer : master->getOffers()) {
         std::shared_ptr<Service> service = offer->getService();
         int row = offers->rowCount();
@@ -206,7 +206,7 @@ void MasterSettingsPage::onRemoveOffer() {
         emit dataChanged();
         fillOffers();
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop());
     }
 }
@@ -226,13 +226,13 @@ void MasterSettingsPage::onSaveSchedule() {
             return;
         }
         shop().changeSchedule(master, start, end, dayOffCombo->currentData().toInt(), ctx()->user());
-        showInfo(this, QString::fromUtf8("График сохранён"),
+        showSuccess(this, QString::fromUtf8("График сохранён"),
             QString::fromUtf8("%1: %2–%3, выходной: %4").arg(qs(master->getName()), formatClock(start),
                 formatClock(end), dayOffText(master->getDayOff())));
         emit dataChanged();
         fillSchedule();
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop());
         fillSchedule();
     }

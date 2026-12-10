@@ -1,4 +1,6 @@
 #include "ClientsPage.h"
+#include "QtOwnership.h"
+#include <array>
 #include <set>
 #include <QAction>
 #include <QComboBox>
@@ -20,18 +22,16 @@
 #include "config.h"
 
 ClientsPage::ClientsPage(AppContext* contextValue, QWidget* parent)
-    : PageBase(contextValue, parent), loading(false) {
-    QHBoxLayout* root = new QHBoxLayout(this);
+    : PageBase(contextValue, parent), searchEdit(makeQt<QLineEdit>()), filterCombo(makeQt<QComboBox>()) {
+    auto* root = new QHBoxLayout(this);
     root->setContentsMargins(28, 20, 28, 24);
     root->setSpacing(18);
 
-    QVBoxLayout* left = new QVBoxLayout;
+    auto* left = makeQt<QVBoxLayout>();
     left->setSpacing(10);
-    searchEdit = new QLineEdit;
     searchEdit->setPlaceholderText(QString::fromUtf8("Поиск по имени или телефону"));
     searchEdit->setClearButtonEnabled(true);
     left->addWidget(searchEdit);
-    filterCombo = new QComboBox;
     if (ctx()->isMaster()) filterCombo->addItem(QString::fromUtf8("Мои клиенты"), 3);
     filterCombo->addItem(QString::fromUtf8("Все клиенты"), 0);
     filterCombo->addItem(QString::fromUtf8("Только активные"), 1);
@@ -39,44 +39,44 @@ ClientsPage::ClientsPage(AppContext* contextValue, QWidget* parent)
     left->addWidget(filterCombo);
     countLabel = makeLabel(QString(), "mutedSmall");
     left->addWidget(countLabel);
-    list = new QListWidget;
+    list = makeQt<QListWidget>();
     left->addWidget(list, 1);
     QPushButton* newClient = makeButton(QString::fromUtf8("+ Новый клиент"), "primary");
     left->addWidget(newClient);
-    QWidget* leftHost = new QWidget;
+    auto* leftHost = makeQt<QWidget>();
     leftHost->setLayout(left);
     leftHost->setFixedWidth(320);
     root->addWidget(leftHost);
 
-    QScrollArea* scroll = new QScrollArea;
+    auto* scroll = makeQt<QScrollArea>();
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     root->addWidget(scroll, 1);
-    QWidget* inner = new QWidget;
+    auto* inner = makeQt<QWidget>();
     scroll->setWidget(inner);
-    QVBoxLayout* rightOuter = new QVBoxLayout(inner);
+    auto* rightOuter = new QVBoxLayout(inner);
     rightOuter->setContentsMargins(0, 0, 8, 0);
 
     emptyLabel = makeLabel(QString::fromUtf8("Выберите клиента в списке слева"), "emptyState");
     emptyLabel->setAlignment(Qt::AlignCenter);
     rightOuter->addWidget(emptyLabel, 1);
 
-    detailsHost = new QWidget;
-    QVBoxLayout* right = new QVBoxLayout(detailsHost);
+    detailsHost = makeQt<QWidget>();
+    auto* right = new QVBoxLayout(detailsHost);
     right->setContentsMargins(0, 0, 0, 0);
     right->setSpacing(14);
     rightOuter->addWidget(detailsHost);
     rightOuter->addStretch(1);
 
     QFrame* head = makeCard();
-    QHBoxLayout* headLayout = new QHBoxLayout(head);
+    auto* headLayout = new QHBoxLayout(head);
     headLayout->setContentsMargins(22, 18, 22, 18);
     headLayout->setSpacing(16);
     avatar = makeLabel(QString(), "avatarBig");
     avatar->setFixedSize(60, 60);
     avatar->setAlignment(Qt::AlignCenter);
     headLayout->addWidget(avatar);
-    QVBoxLayout* names = new QVBoxLayout;
+    auto* names = makeQt<QVBoxLayout>();
     names->setSpacing(4);
     nameLabel = makeLabel(QString(), "bigName");
     phoneLabel = makeLabel(QString(), "muted");
@@ -90,7 +90,7 @@ ClientsPage::ClientsPage(AppContext* contextValue, QWidget* parent)
     QPushButton* book = makeButton(QString::fromUtf8("Новая запись"), "primary");
     actionsButton = makeButton(QString::fromUtf8("Действия  ▾"), "ghost");
     actionsButton->setMinimumWidth(130);
-    QMenu* menu = new QMenu(actionsButton);
+    auto* menu = new QMenu(actionsButton);
     banAction = menu->addAction(QString::fromUtf8("Заблокировать клиента…"));
     unbanAction = menu->addAction(QString::fromUtf8("Разблокировать клиента"));
     visitsAction = menu->addAction(QString::fromUtf8("Изменить число визитов…"));
@@ -101,7 +101,7 @@ ClientsPage::ClientsPage(AppContext* contextValue, QWidget* parent)
     headLayout->addWidget(book);
     right->addWidget(head);
 
-    QHBoxLayout* stats = new QHBoxLayout;
+    auto* stats = makeQt<QHBoxLayout>();
     stats->setSpacing(12);
     stats->addWidget(makeStatCard(QString::fromUtf8("Визитов"), "0", QString(), false, &visitsValue));
     stats->addWidget(makeStatCard(QString::fromUtf8("Потрачено"), "0", QString(), false, &spentValue));
@@ -115,17 +115,17 @@ ClientsPage::ClientsPage(AppContext* contextValue, QWidget* parent)
     banInfo->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     right->addWidget(banInfo);
 
-    QHBoxLayout* middle = new QHBoxLayout;
+    auto* middle = makeQt<QHBoxLayout>();
     middle->setSpacing(12);
 
     QFrame* notesCard = makeCard();
-    QVBoxLayout* notesBox = new QVBoxLayout(notesCard);
+    auto* notesBox = new QVBoxLayout(notesCard);
     notesBox->setContentsMargins(18, 14, 18, 14);
     notesBox->setSpacing(8);
     notesTitle = makeLabel(QString::fromUtf8("Приватные заметки"), "sectionTitle");
     notesBox->addWidget(notesTitle);
     notesBox->addWidget(makeLabel(QString::fromUtf8("Видны только персоналу, клиент их не видит."), "mutedSmall"));
-    notesList = new QListWidget;
+    notesList = makeQt<QListWidget>();
     notesList->setObjectName("compactList");
     notesList->setFixedHeight(104);
     notesList->setSelectionMode(QAbstractItemView::NoSelection);
@@ -133,9 +133,9 @@ ClientsPage::ClientsPage(AppContext* contextValue, QWidget* parent)
     notesList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     notesList->setTextElideMode(Qt::ElideNone);
     notesBox->addWidget(notesList);
-    QHBoxLayout* noteRow = new QHBoxLayout;
+    auto* noteRow = makeQt<QHBoxLayout>();
     noteRow->setSpacing(8);
-    noteEdit = new QLineEdit;
+    noteEdit = makeQt<QLineEdit>();
     noteEdit->setPlaceholderText(QString::fromUtf8("Новая заметка о клиенте"));
     QPushButton* addNote = makeButton(QString::fromUtf8("Добавить"), "primary");
     noteRow->addWidget(noteEdit, 1);
@@ -152,10 +152,11 @@ ClientsPage::ClientsPage(AppContext* contextValue, QWidget* parent)
 
     right->addWidget(makeLabel(QString::fromUtf8("История визитов"), "sectionTitle"));
     history = makeTable({ QString::fromUtf8("Дата"), QString::fromUtf8("Время"), QString::fromUtf8("Мастер"),
-        QString::fromUtf8("Услуга"), QString::fromUtf8("Цена"), QString::fromUtf8("Статус") });
+        QString::fromUtf8("Услуга"), QString::fromUtf8("Цена"), QString::fromUtf8("Статус"), QString::fromUtf8("Оценка") });
     history->setSelectionMode(QAbstractItemView::NoSelection);
     fixColumn(history, 1, 130);
     fixColumn(history, 5, 150);
+    fixColumn(history, 6, 150);
     right->addWidget(history);
 
     connect(searchEdit, &QLineEdit::textChanged, this, &ClientsPage::onSearchChanged);
@@ -163,7 +164,7 @@ ClientsPage::ClientsPage(AppContext* contextValue, QWidget* parent)
     connect(newClient, &QPushButton::clicked, this, &ClientsPage::onNewClient);
     connect(addNote, &QPushButton::clicked, this, &ClientsPage::onAddNote);
     connect(noteEdit, &QLineEdit::returnPressed, this, &ClientsPage::onAddNote);
-    connect(filterCombo, &QComboBox::currentIndexChanged, this, &ClientsPage::onFilterChanged);
+    connect(filterCombo, &QComboBox::currentIndexChanged, this, &ClientsPage::onSearchChanged);
     connect(banAction, &QAction::triggered, this, &ClientsPage::onBan);
     connect(unbanAction, &QAction::triggered, this, &ClientsPage::onUnban);
     connect(visitsAction, &QAction::triggered, this, &ClientsPage::onEditVisits);
@@ -208,8 +209,7 @@ namespace {
 void ClientsPage::fillList() {
     loading = true;
     int keep = -1;
-    std::shared_ptr<Client> previous = selected();
-    if (previous) keep = previous->getId();
+    if (const std::shared_ptr<Client> previous = selected(); previous) keep = previous->getId();
     list->clear();
     QString filter = searchEdit->text().trimmed();
     int restore = -1;
@@ -224,7 +224,7 @@ void ClientsPage::fillList() {
         if (!matchesSearch(name, phone, filter)) continue;
         QString text = name + "\n" + phone;
         if (client->isBanned()) text += QString::fromUtf8("  ·  заблокирован");
-        QListWidgetItem* item = new QListWidgetItem(text);
+        auto* item = makeQt<QListWidgetItem>(text);
         item->setData(Qt::UserRole, client->getId());
         list->addItem(item);
         if (client->getId() == keep) restore = list->count() - 1;
@@ -235,11 +235,6 @@ void ClientsPage::fillList() {
 }
 
 void ClientsPage::onSearchChanged() {
-    fillList();
-    showDetails();
-}
-
-void ClientsPage::onFilterChanged() {
     fillList();
     showDetails();
 }
@@ -277,7 +272,7 @@ void ClientsPage::showDetails() {
     const std::vector<std::string>& notes = client->getNotes();
     notesTitle->setText(QString::fromUtf8("Приватные заметки (%1)").arg(notes.size()));
     if (notes.empty()) {
-        QListWidgetItem* empty = new QListWidgetItem(QString::fromUtf8("Заметок пока нет"));
+        auto* empty = makeQt<QListWidgetItem>(QString::fromUtf8("Заметок пока нет"));
         empty->setFlags(Qt::NoItemFlags);
         notesList->addItem(empty);
     }
@@ -293,12 +288,12 @@ void ClientsPage::fillLoyalty(const Client& client) {
     int visits = client.getVisitsCount();
 
     struct Step { const char* title; int from; int discount; };
-    const Step steps[] = {
+    const std::array<Step, 4> steps = {{
         { "Новый и постоянный клиент", 0, 0 },
         { "Бронза", BRONZE_VISITS, BRONZE_DISCOUNT },
         { "Серебро", SILVER_VISITS, SILVER_DISCOUNT },
         { "Золото", GOLD_VISITS, GOLD_DISCOUNT }
-    };
+    }};
     int current = 0;
     for (int i = 0; i < 4; ++i) {
         if (visits >= steps[i].from) current = i;
@@ -350,7 +345,7 @@ void ClientsPage::onAddNote() {
         emit dataChanged();
         showDetails();
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop());
     }
 }
@@ -373,7 +368,7 @@ void ClientsPage::onBan() {
         fillList();
         showDetails();
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop());
     }
 }
@@ -392,7 +387,7 @@ void ClientsPage::onUnban() {
         fillList();
         showDetails();
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop());
     }
 }
@@ -416,7 +411,7 @@ void ClientsPage::onEditVisits() {
         emit dataChanged();
         showDetails();
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop());
     }
 }

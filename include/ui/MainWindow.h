@@ -19,13 +19,13 @@ private:
     QButtonGroup* navGroup;
     QVBoxLayout* navLayout;
     std::vector<PageBase*> pages;
-    BookingPage* bookingPage;
-    int bookingIndex;
+    BookingPage* bookingPage = nullptr;
+    int bookingIndex = -1;
     QLabel* titleLabel;
     QLabel* userName;
     QLabel* userRole;
     QLabel* avatar;
-    bool logout;
+    bool logout = false;
 
     void addPage(PageBase* page, const QString& iconName);
     void buildPages();

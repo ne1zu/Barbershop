@@ -6,7 +6,7 @@
 #include "exceptions/exceptions.h"
 
 AppContext::AppContext(Barbershop& shopValue, std::shared_ptr<Person> user)
-    : shopRef(shopValue), currentUser(std::move(user)), currentRole(Role::Client) {
+    : shopRef(shopValue), currentUser(std::move(user)) {
     if (std::dynamic_pointer_cast<Master>(currentUser)) {
         currentRole = Role::Master;
     }
@@ -40,12 +40,21 @@ QString AppContext::roleTitle() const {
 }
 
 namespace {
+    void showBox(QWidget* parent, DialogKind kind, const QString& title, const QString& text) {
+        QMessageBox box(parent);
+        box.setIconPixmap(dialogPixmap(kind));
+        box.setWindowTitle(title);
+        box.setText(text);
+        box.setStandardButtons(QMessageBox::Ok);
+        box.exec();
+    }
+
     void warn(QWidget* parent, const QString& title, const QString& text) {
-        QMessageBox::warning(parent, title, text);
+        showBox(parent, DialogKind::Warning, title, text);
     }
 
     void critical(QWidget* parent, const QString& title, const QString& text) {
-        QMessageBox::critical(parent, title, text);
+        showBox(parent, DialogKind::Error, title, text);
     }
 }
 
@@ -125,12 +134,21 @@ void showError(QWidget* parent, const Barbershop& shop) {
 }
 
 void showInfo(QWidget* parent, const QString& title, const QString& text) {
-    QMessageBox::information(parent, title, text);
+    showBox(parent, DialogKind::Info, title, text);
+}
+
+void showWarning(QWidget* parent, const QString& title, const QString& text) {
+    showBox(parent, DialogKind::Warning, title, text);
+}
+
+void showSuccess(QWidget* parent, const QString& title, const QString& text) {
+    showBox(parent, DialogKind::Success, title, text);
 }
 
 bool askConfirm(QWidget* parent, const QString& title, const QString& text, const QString& yesText) {
-    QMessageBox box(QMessageBox::Question, title, text, QMessageBox::NoButton, parent);
-    QPushButton* yes = box.addButton(yesText.isEmpty() ? QString::fromUtf8("Да") : yesText,
+    QMessageBox box(QMessageBox::NoIcon, title, text, QMessageBox::NoButton, parent);
+    box.setIconPixmap(dialogPixmap(DialogKind::Question));
+    const QPushButton* yes = box.addButton(yesText.isEmpty() ? QString::fromUtf8("Да") : yesText,
         QMessageBox::AcceptRole);
     QPushButton* no = box.addButton(QString::fromUtf8("Нет, отмена"), QMessageBox::RejectRole);
     box.setDefaultButton(no);

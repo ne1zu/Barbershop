@@ -19,7 +19,7 @@ private:
     QTimeEdit* startEdit;
     QTimeEdit* endEdit;
     QComboBox* dayOffCombo;
-    bool loading;
+    bool loading = false;
 
     std::shared_ptr<Master> currentMaster() const;
     std::shared_ptr<Service> selectedService() const;

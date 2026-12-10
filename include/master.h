@@ -21,6 +21,9 @@ private:
     Collection<MasterService> offers;
     static int counter;
 
+    friend class Barbershop;
+    void setRating(double ratingValue);
+
 public:
     Master();
     Master(std::string_view name, std::string_view phone, std::string_view login,
@@ -40,7 +43,6 @@ public:
     void setLogin(std::string_view loginValue);
     void setPassword(std::string_view password);
     void setExperience(int experienceValue);
-    void setRating(double ratingValue);
     void setWorkHours(int startMinute, int endMinute);
     void setDayOff(int dayValue);
 
@@ -63,5 +65,6 @@ public:
     double getPriceFactor() const override;
     void printInfo(std::ostream& os) const override;
 
-    friend std::istream& operator>>(std::istream& is, Master& master);
+    friend std::istream& operator>>(std::istream& is, Master& master) { return master.readFrom(is); }
+    std::istream& readFrom(std::istream& is);
 };

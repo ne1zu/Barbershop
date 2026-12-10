@@ -1,4 +1,5 @@
 #include "LoginDialog.h"
+#include "QtOwnership.h"
 #include <array>
 #include <QFrame>
 #include <QGridLayout>
@@ -15,8 +16,8 @@
 
 namespace {
     QWidget* labeled(const QString& title, QLineEdit* edit) {
-        QWidget* box = new QWidget;
-        QVBoxLayout* layout = new QVBoxLayout(box);
+        auto* box = makeQt<QWidget>();
+        auto* layout = new QVBoxLayout(box);
         layout->setContentsMargins(0, 0, 0, 0);
         layout->setSpacing(6);
         layout->addWidget(makeLabel(title.toUpper(), "fieldLabel"));
@@ -25,18 +26,19 @@ namespace {
     }
 }
 
-LoginDialog::LoginDialog(Barbershop& shopValue, QWidget* parent) : QDialog(parent), shop(shopValue) {
+LoginDialog::LoginDialog(Barbershop& shopValue, QWidget* parent)
+    : QDialog(parent), shop(shopValue), tabs(makeQt<QTabWidget>()) {
     setWindowTitle(QString::fromUtf8("Вход — ") + qs(shop.getName()));
     setFixedSize(1080, 700);
 
-    QHBoxLayout* root = new QHBoxLayout(this);
+    auto* root = new QHBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
 
-    QFrame* hero = new QFrame;
+    auto* hero = makeQt<QFrame>();
     hero->setObjectName("heroPanel");
     hero->setFixedWidth(340);
-    QVBoxLayout* heroLayout = new QVBoxLayout(hero);
+    auto* heroLayout = new QVBoxLayout(hero);
     heroLayout->setContentsMargins(36, 44, 36, 36);
     heroLayout->setSpacing(10);
     QLabel* logo = makeLabel(QString::fromUtf8("ОЛ"), "heroLogo");
@@ -58,14 +60,13 @@ LoginDialog::LoginDialog(Barbershop& shopValue, QWidget* parent) : QDialog(paren
     heroLayout->addWidget(makeLabel(QString::fromUtf8("Премиальный груминг · CRM"), "mutedSmall"));
     root->addWidget(hero);
 
-    QWidget* right = new QWidget;
-    QVBoxLayout* rightLayout = new QVBoxLayout(right);
+    auto* right = makeQt<QWidget>();
+    auto* rightLayout = new QVBoxLayout(right);
     rightLayout->setContentsMargins(40, 36, 40, 28);
     rightLayout->setSpacing(12);
     rightLayout->addWidget(makeLabel(QString::fromUtf8("Добро пожаловать"), "loginTitle"));
     rightLayout->addWidget(makeLabel(QString::fromUtf8("Введите логин и пароль: система сама определит вашу роль."), "muted"));
 
-    tabs = new QTabWidget;
     tabs->addTab(buildLoginTab(), QString::fromUtf8("Вход"));
     tabs->addTab(buildRegisterTab(), QString::fromUtf8("Регистрация"));
     rightLayout->addWidget(tabs);
@@ -76,13 +77,13 @@ LoginDialog::LoginDialog(Barbershop& shopValue, QWidget* parent) : QDialog(paren
 std::shared_ptr<Person> LoginDialog::loggedInPerson() const { return person; }
 
 QWidget* LoginDialog::buildLoginTab() {
-    QWidget* page = new QWidget;
-    QVBoxLayout* layout = new QVBoxLayout(page);
+    auto* page = makeQt<QWidget>();
+    auto* layout = new QVBoxLayout(page);
     layout->setContentsMargins(0, 20, 0, 0);
     layout->setSpacing(14);
-    loginEdit = new QLineEdit;
+    loginEdit = makeQt<QLineEdit>();
     loginEdit->setPlaceholderText(QString::fromUtf8("Ваш логин"));
-    passwordEdit = new QLineEdit;
+    passwordEdit = makeQt<QLineEdit>();
     passwordEdit->setEchoMode(QLineEdit::Password);
     passwordEdit->setPlaceholderText(QString::fromUtf8("Пароль"));
     layout->addWidget(labeled(QString::fromUtf8("Логин"), loginEdit));
@@ -100,20 +101,20 @@ QWidget* LoginDialog::buildLoginTab() {
 }
 
 QWidget* LoginDialog::buildRegisterTab() {
-    QWidget* page = new QWidget;
-    QVBoxLayout* layout = new QVBoxLayout(page);
+    auto* page = makeQt<QWidget>();
+    auto* layout = new QVBoxLayout(page);
     layout->setContentsMargins(0, 20, 0, 0);
     layout->setSpacing(14);
-    registerLogin = new QLineEdit;
+    registerLogin = makeQt<QLineEdit>();
     registerLogin->setPlaceholderText(QString::fromUtf8("Латинские буквы, цифры или «_», 3–20 символов"));
-    registerName = new QLineEdit;
+    registerName = makeQt<QLineEdit>();
     registerName->setPlaceholderText(QString::fromUtf8("Имя и фамилия"));
-    registerPhone = new QLineEdit;
+    registerPhone = makeQt<QLineEdit>();
     registerPhone->setPlaceholderText("+375291234567");
-    registerPassword = new QLineEdit;
+    registerPassword = makeQt<QLineEdit>();
     registerPassword->setEchoMode(QLineEdit::Password);
     registerPassword->setPlaceholderText(QString::fromUtf8("Не короче %1 символов").arg(MIN_PASSWORD_LENGTH));
-    registerRepeat = new QLineEdit;
+    registerRepeat = makeQt<QLineEdit>();
     registerRepeat->setEchoMode(QLineEdit::Password);
     registerRepeat->setPlaceholderText(QString::fromUtf8("Повторите пароль"));
     layout->addWidget(labeled(QString::fromUtf8("Логин"), registerLogin));
@@ -151,9 +152,9 @@ QWidget* LoginDialog::buildDemoCard() {
         { "Клиент Олег", "oleg", DEFAULT_CLIENT_CODE },
         { "Клиент Павел", "pavel", DEFAULT_CLIENT_CODE }
     }};
-    QFrame* card = new QFrame;
+    auto* card = makeQt<QFrame>();
     card->setObjectName("card");
-    QVBoxLayout* layout = new QVBoxLayout(card);
+    auto* layout = new QVBoxLayout(card);
     layout->setContentsMargins(16, 14, 16, 16);
     layout->setSpacing(10);
     layout->addWidget(makeLabel(QString::fromUtf8("ДЕМО-ДАННЫЕ ДЛЯ БЫСТРОГО ВХОДА"), "mutedSmall"));
@@ -162,7 +163,7 @@ QWidget* LoginDialog::buildDemoCard() {
         .arg(DEFAULT_CLIENT_CODE), "mutedSmall");
     hint->setWordWrap(true);
     layout->addWidget(hint);
-    QGridLayout* grid = new QGridLayout;
+    auto* grid = makeQt<QGridLayout>();
     grid->setSpacing(8);
     int position = 0;
     for (const DemoUser& user : users) {
@@ -185,7 +186,7 @@ void LoginDialog::onDemo() {
         person = shop.loginUser(ss(source->property("login").toString()), ss(source->property("password").toString()));
         accept();
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop);
     }
 }
@@ -195,7 +196,7 @@ void LoginDialog::onLogin() {
         person = shop.loginUser(ss(loginEdit->text().trimmed()), ss(passwordEdit->text()));
         accept();
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop);
     }
 }
@@ -205,7 +206,7 @@ void LoginDialog::onRegister() {
         if (registerPassword->text() != registerRepeat->text()) {
             throw InvalidDataException("пароль", "пароли не совпадают");
         }
-        std::shared_ptr<Client> client = std::make_shared<Client>(ss(registerName->text().trimmed()),
+        auto client = std::make_shared<Client>(ss(registerName->text().trimmed()),
             ss(registerPhone->text().trimmed()));
         client->setLogin(ss(registerLogin->text().trimmed()));
         client->setPassword(ss(registerPassword->text()));
@@ -213,7 +214,7 @@ void LoginDialog::onRegister() {
         person = client;
         accept();
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop);
     }
 }

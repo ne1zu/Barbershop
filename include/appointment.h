@@ -11,7 +11,7 @@ enum class AppointmentStatus { Pending, Confirmed, Arrived, NoShow, Cancelled };
 
 std::string statusToString(AppointmentStatus status);
 std::string statusTitle(AppointmentStatus status);
-bool parseStatus(const std::string& text, AppointmentStatus& status);
+bool parseStatus(std::string_view text, AppointmentStatus& status);
 
 class Appointment {
 private:
@@ -26,12 +26,14 @@ private:
     AppointmentStatus status;
     bool firstVisit;
     bool paid;
+    bool reviewed;
     static int counter;
 
     friend class Barbershop;
     void setStatus(AppointmentStatus statusValue);
     void setStart(const DateTime& startValue);
     void markPaid();
+    void markReviewed(bool value);
     void assignId();
 
 public:
@@ -58,6 +60,7 @@ public:
     bool occupiesTime() const;
     bool isFirstVisit() const;
     bool isPaid() const;
+    bool isReviewed() const;
     bool canTransitionTo(AppointmentStatus newStatus) const;
     bool overlapsInterval(const DateTime& otherStart, int otherDuration) const;
 
@@ -69,5 +72,6 @@ public:
     void printInfo(std::ostream& os) const;
     std::string classify() const;
 
-    friend std::ostream& operator<<(std::ostream& os, const Appointment& appointment);
+    friend std::ostream& operator<<(std::ostream& os, const Appointment& appointment) { return appointment.writeTo(os); }
+    std::ostream& writeTo(std::ostream& os) const;
 };

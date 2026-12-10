@@ -61,16 +61,14 @@ int readSubmenuChoice(int maxChoice) {
 
 int readInteger(const std::string& prompt) {
     while (true) {
-        int value = 0;
-        if (parseNumber(readLine(prompt), value)) return value;
+        if (int value = 0; parseNumber(readLine(prompt), value)) return value;
         std::cout << "[ERROR] A whole number was expected. Try again or press Enter to cancel.\n";
     }
 }
 
 int readIntValue(const std::string& prompt, int minValue, int maxValue) {
     while (true) {
-        int value = readInteger(prompt);
-        if (value >= minValue && value <= maxValue) return value;
+        if (int value = readInteger(prompt); value >= minValue && value <= maxValue) return value;
         std::cout << "[ERROR] The number must be between " << minValue << " and " << maxValue
             << ". Try again or press Enter to cancel.\n";
     }
@@ -78,8 +76,7 @@ int readIntValue(const std::string& prompt, int minValue, int maxValue) {
 
 double readDouble(const std::string& prompt) {
     while (true) {
-        double value = 0.0;
-        if (parseNumber(readLine(prompt), value)) return value;
+        if (double value = 0.0; parseNumber(readLine(prompt), value)) return value;
         std::cout << "[ERROR] A number was expected. Try again or press Enter to cancel.\n";
     }
 }
@@ -123,9 +120,8 @@ DateTime readDateTime(const std::string& prompt) {
 
 int readClock(const std::string& prompt) {
     while (true) {
-        int hour = 0;
-        int minute = 0;
-        if (DateTime::parseTime(readLine(prompt), hour, minute) && DateTime::isValidTime(hour, minute)) {
+        if (int hour = 0, minute = 0;
+            DateTime::parseTime(readLine(prompt), hour, minute) && DateTime::isValidTime(hour, minute)) {
             return hour * 60 + minute;
         }
         std::cout << "[ERROR] Use the format hh:mm. Try again or press Enter to cancel.\n";

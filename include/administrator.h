@@ -34,5 +34,6 @@ public:
     std::string classify() const override;
     void printInfo(std::ostream& os) const override;
 
-    friend std::istream& operator>>(std::istream& is, Administrator& admin);
+    friend std::istream& operator>>(std::istream& is, Administrator& admin) { return admin.readFrom(is); }
+    std::istream& readFrom(std::istream& is);
 };

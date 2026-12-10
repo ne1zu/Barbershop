@@ -1,4 +1,5 @@
 #include "AdminPages.h"
+#include "QtOwnership.h"
 #include <QDir>
 #include <QFrame>
 #include <QGridLayout>
@@ -18,16 +19,16 @@
 #include "statistics.h"
 
 StaffPage::StaffPage(AppContext* contextValue, QWidget* parent) : PageBase(contextValue, parent) {
-    QVBoxLayout* root = new QVBoxLayout(this);
+    auto* root = new QVBoxLayout(this);
     root->setContentsMargins(28, 20, 28, 24);
     root->setSpacing(14);
 
-    QHBoxLayout* buttons = new QHBoxLayout;
+    auto* buttons = makeQt<QHBoxLayout>();
     buttons->setSpacing(10);
     QPushButton* addMaster = makeButton(QString::fromUtf8("+ Мастер"), "primary");
     QPushButton* addAdmin = makeButton(QString::fromUtf8("+ Администратор"), "ghost");
     removeButton = makeButton(QString::fromUtf8("Удалить сотрудника"), "danger");
-    editButton = makeButton(QString::fromUtf8("Стаж и рейтинг мастера"), "ghost");
+    editButton = makeButton(QString::fromUtf8("Стаж мастера"), "ghost");
     buttons->addWidget(addMaster);
     buttons->addWidget(addAdmin);
     buttons->addWidget(editButton);
@@ -109,7 +110,7 @@ void StaffPage::onEdit() {
 void StaffPage::onAddMaster() {
     MasterDialog dialog(shop(), this);
     if (dialog.exec() == QDialog::Accepted) {
-        showInfo(this, QString::fromUtf8("Мастер добавлен"),
+        showSuccess(this, QString::fromUtf8("Мастер добавлен"),
             QString::fromUtf8("Теперь назначьте ему услуги и график на странице «Мастера и график»."));
         emit dataChanged();
         refresh();
@@ -129,8 +130,7 @@ void StaffPage::onRemove() {
     if (row < 0) return;
     int id = table->item(row, 0)->data(Qt::UserRole).toInt();
     int kind = table->item(row, 0)->data(Qt::UserRole + 1).toInt();
-    QString name = table->item(row, 0)->text();
-    if (!askConfirm(this, QString::fromUtf8("Удаление сотрудника"),
+    if (QString name = table->item(row, 0)->text(); !askConfirm(this, QString::fromUtf8("Удаление сотрудника"),
         QString::fromUtf8("Удалить сотрудника «%1»?").arg(name), QString::fromUtf8("Удалить"))) {
         return;
     }
@@ -151,16 +151,16 @@ void StaffPage::onRemove() {
         emit dataChanged();
         refresh();
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop());
     }
 }
 
 ServicesCatalogPage::ServicesCatalogPage(AppContext* contextValue, QWidget* parent) : PageBase(contextValue, parent) {
-    QVBoxLayout* root = new QVBoxLayout(this);
+    auto* root = new QVBoxLayout(this);
     root->setContentsMargins(28, 20, 28, 24);
     root->setSpacing(14);
-    QHBoxLayout* buttons = new QHBoxLayout;
+    auto* buttons = makeQt<QHBoxLayout>();
     QPushButton* add = makeButton(QString::fromUtf8("+ Новая услуга"), "primary");
     removeButton = makeButton(QString::fromUtf8("Удалить услугу"), "danger");
     editButton = makeButton(QString::fromUtf8("Изменить услугу"), "ghost");
@@ -247,24 +247,24 @@ void ServicesCatalogPage::onRemove() {
         emit dataChanged();
         refresh();
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop());
     }
 }
 
 PaymentsPage::PaymentsPage(AppContext* contextValue, QWidget* parent) : PageBase(contextValue, parent) {
-    QVBoxLayout* root = new QVBoxLayout(this);
+    auto* root = new QVBoxLayout(this);
     root->setContentsMargins(28, 20, 28, 24);
     root->setSpacing(14);
 
-    QHBoxLayout* stats = new QHBoxLayout;
+    auto* stats = makeQt<QHBoxLayout>();
     stats->setSpacing(14);
     stats->addWidget(makeStatCard(QString::fromUtf8("Выручка"), "0", QString(), true, &revenueValue));
     stats->addWidget(makeStatCard(QString::fromUtf8("Платежей"), "0", QString(), false, &countValue));
     stats->addWidget(makeStatCard(QString::fromUtf8("Ждут оплаты"), "0", QString(), false, &pendingValue));
     root->addLayout(stats);
 
-    QHBoxLayout* head = new QHBoxLayout;
+    auto* head = makeQt<QHBoxLayout>();
     head->addWidget(makeLabel(QString::fromUtf8("Ожидают оплаты (клиент пришёл)"), "sectionTitle"));
     head->addStretch(1);
     payButton = makeButton(QString::fromUtf8("Принять оплату"), "primary");
@@ -347,16 +347,16 @@ void PaymentsPage::onPay() {
 }
 
 DataPage::DataPage(AppContext* contextValue, QWidget* parent) : PageBase(contextValue, parent) {
-    QVBoxLayout* root = new QVBoxLayout(this);
+    auto* root = new QVBoxLayout(this);
     root->setContentsMargins(28, 20, 28, 24);
     root->setSpacing(16);
 
     QString folder = QDir::toNativeSeparators(QDir::currentPath());
-    QGridLayout* grid = new QGridLayout;
+    auto* grid = makeQt<QGridLayout>();
     grid->setSpacing(16);
 
     QFrame* reportCard = makeCard();
-    QVBoxLayout* reportBox = new QVBoxLayout(reportCard);
+    auto* reportBox = new QVBoxLayout(reportCard);
     reportBox->setContentsMargins(22, 20, 22, 20);
     reportBox->setSpacing(10);
     reportBox->addWidget(makeLabel(QString::fromUtf8("Текстовый отчёт"), "sectionTitle"));
@@ -388,9 +388,9 @@ void DataPage::onReport() {
     try {
         ReportWriter(REPORT_FILE_NAME).writeReport(shop());
         shop().log("REPORT", "Report saved to " + std::string(REPORT_FILE_NAME));
-        showInfo(this, QString::fromUtf8("Готово"), QString::fromUtf8("Отчёт записан в файл %1.").arg(REPORT_FILE_NAME));
+        showSuccess(this, QString::fromUtf8("Готово"), QString::fromUtf8("Отчёт записан в файл %1.").arg(REPORT_FILE_NAME));
     }
-    catch (...) {
+    catch (const std::exception&) {
         showError(this, shop());
     }
 }
