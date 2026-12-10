@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <memory>
+#include <cctype>
 #include <set>
 #include <string>
 #include <vector>
@@ -147,6 +148,43 @@ namespace {
                 fillDay(shop, owner, master, services, clients, dayOffset, rng);
             }
         }
+    }
+
+    std::string transliterate(const std::string& text) {
+        static const std::array<const char*, 32> letters = { "a", "b", "v", "g", "d", "e", "zh", "z", "i", "y", "k",
+            "l", "m", "n", "o", "p", "r", "s", "t", "u", "f", "kh", "ts", "ch", "sh", "shch", "", "y", "", "e", "yu",
+            "ya" };
+        std::string result;
+        for (std::size_t i = 0; i < text.size(); ++i) {
+            const unsigned char first = static_cast<unsigned char>(text[i]);
+            if (first < 0x80) {
+                result += static_cast<char>(std::tolower(first));
+                continue;
+            }
+            if (i + 1 >= text.size()) break;
+            const int code = ((first & 0x1F) << 6) | (static_cast<unsigned char>(text[i + 1]) & 0x3F);
+            ++i;
+            if (code == 0x0451 || code == 0x0401) result += "e";
+            else if (code >= 0x0410 && code <= 0x042F) result += letters[static_cast<std::size_t>(code - 0x0410)];
+            else if (code >= 0x0430 && code <= 0x044F) result += letters[static_cast<std::size_t>(code - 0x0430)];
+        }
+        return result;
+    }
+
+    std::string uniqueClientLogin(const std::string& fullName, std::set<std::string>& usedLogins) {
+        const std::size_t space = fullName.find(' ');
+        const std::string name = transliterate(fullName.substr(0, space));
+        std::string login = name;
+        if (usedLogins.count(login) > 0 && space != std::string::npos) {
+            login = name + "_" + transliterate(fullName.substr(space + 1));
+        }
+        usedLogins.insert(login);
+        return login;
+    }
+
+    void giveCredentials(Client& client, const std::string& login) {
+        client.setLogin(login);
+        client.setPassword(login + "111");
     }
 
     template <std::size_t Count>
@@ -323,10 +361,12 @@ void fillDemoData(Barbershop& shop) {
     auto sergey = std::make_shared<Client>("Сергей Волков", "+375291110002");
     auto oleg = std::make_shared<Client>("Олег Смирнов", "+375291110003");
     auto pavel = std::make_shared<Client>("Павел Лебедев", "+375291110004");
-    dmitry->setLogin("dmitry");
-    sergey->setLogin("sergey");
-    oleg->setLogin("oleg");
-    pavel->setLogin("pavel");
+    std::set<std::string> usedLogins = { "admin", "alex", "ivan", "max", "artem", "denis", "nikita", "roman", "kirill" };
+    for (const auto& entry : std::vector<std::pair<std::shared_ptr<Client>, std::string>>{
+        { dmitry, "dmitry" }, { sergey, "sergey" }, { oleg, "oleg" }, { pavel, "pavel" } }) {
+        giveCredentials(*entry.first, entry.second);
+        usedLogins.insert(entry.second);
+    }
     shop += dmitry;
     shop += sergey;
     shop += oleg;
@@ -345,6 +385,7 @@ void fillDemoData(Barbershop& shop) {
         std::string number = std::to_string(5 + i);
         phone += std::string(4 - number.size(), '0') + number;
         auto extraClient = std::make_shared<Client>(names[i], phone);
+        giveCredentials(*extraClient, uniqueClientLogin(names[i], usedLogins));
         shop += extraClient;
         allClients.push_back(extraClient);
     }

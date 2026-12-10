@@ -148,9 +148,9 @@ QWidget* LoginDialog::buildDemoCard() {
         { "Мастер Никита", "nikita", "nikita123" },
         { "Мастер Роман", "roman", "roman123" },
         { "Мастер Кирилл", "kirill", "kirill123" },
-        { "Клиент Дмитрий", "dmitry", DEFAULT_CLIENT_CODE },
-        { "Клиент Олег", "oleg", DEFAULT_CLIENT_CODE },
-        { "Клиент Павел", "pavel", DEFAULT_CLIENT_CODE }
+        { "Клиент Дмитрий", "dmitry", "dmitry111" },
+        { "Клиент Олег", "oleg", "oleg111" },
+        { "Клиент Павел", "pavel", "pavel111" }
     }};
     auto* card = makeQt<QFrame>();
     card->setObjectName("card");
@@ -159,8 +159,8 @@ QWidget* LoginDialog::buildDemoCard() {
     layout->setSpacing(10);
     layout->addWidget(makeLabel(QString::fromUtf8("ДЕМО-ДАННЫЕ ДЛЯ БЫСТРОГО ВХОДА"), "mutedSmall"));
     QLabel* hint = makeLabel(QString::fromUtf8("Нажмите на кнопку — вход выполнится сразу. "
-        "Пароль мастера: логин + 123 (alex123, ivan123, max12345 ...), администратора: admin123, клиентов: %1.")
-        .arg(DEFAULT_CLIENT_CODE), "mutedSmall");
+        "Пароль мастера: логин + 123 (alex123, ivan123, max12345 ...), администратора: admin123, клиентов: логин + 111 (dmitry111, pavel111 ...).")
+        , "mutedSmall");
     hint->setWordWrap(true);
     layout->addWidget(hint);
     auto* grid = makeQt<QGridLayout>();
