@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <memory>
+#include <set>
 #include <QDialog>
 #include <QFrame>
 #include "AppContext.h"
@@ -9,6 +10,7 @@
 
 class QEvent;
 class QLabel;
+class QPropertyAnimation;
 class QPlainTextEdit;
 class QPushButton;
 class QVBoxLayout;
@@ -82,12 +84,16 @@ class ReviewPrompt : public QFrame {
 private:
     AppContext* context;
     std::shared_ptr<Appointment> target;
+    std::set<int> dismissed;
     QLabel* infoLabel;
     QLabel* moreLabel;
-    StarRow* stars;
+    QPropertyAnimation* animation;
+
+    QPoint restingPosition() const;
 
 private slots:
-    void onStarPicked(int rating);
+    void onRate();
+    void onDismiss();
 
 signals:
     void reviewed();
@@ -95,4 +101,5 @@ signals:
 public:
     ReviewPrompt(AppContext* contextValue, QWidget* parent);
     void refresh();
+    void place();
 };

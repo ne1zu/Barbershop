@@ -8,6 +8,7 @@ class PageBase;
 class QButtonGroup;
 class QLabel;
 class QStackedWidget;
+class ReviewPrompt;
 class QVBoxLayout;
 
 class MainWindow : public QMainWindow {
@@ -20,6 +21,7 @@ private:
     QVBoxLayout* navLayout;
     std::vector<PageBase*> pages;
     BookingPage* bookingPage = nullptr;
+    ReviewPrompt* reviewPrompt = nullptr;
     int bookingIndex = -1;
     QLabel* titleLabel;
     QLabel* userName;
@@ -38,6 +40,9 @@ private slots:
     void onDataChanged();
     void onLogout();
     void onBookWithMaster(int masterId);
+
+protected:
+    void resizeEvent(QResizeEvent* event) override;
 
 public:
     explicit MainWindow(AppContext* contextValue, QWidget* parent = nullptr);
