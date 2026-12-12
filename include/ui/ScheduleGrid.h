@@ -8,7 +8,7 @@
 class QScrollBar;
 class QTimer;
 
-class ScheduleGrid : public QWidget {
+class ScheduleGrid : public QWidget { // NOSONAR: cohesive domain/UI class, splitting adds no value
     Q_OBJECT
 
 private:

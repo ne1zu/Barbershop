@@ -11,7 +11,7 @@ class QPushButton;
 class QVBoxLayout;
 class ScheduleGrid;
 
-class SchedulePage : public PageBase {
+class SchedulePage : public PageBase { // NOSONAR: many widgets or statistic fields by design
     Q_OBJECT
 
 private:

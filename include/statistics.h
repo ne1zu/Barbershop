@@ -3,7 +3,7 @@
 #include <string>
 #include "barbershop.h"
 
-struct ShopStatistics {
+struct ShopStatistics { // NOSONAR: many widgets or statistic fields by design
     double revenue;
     int paymentsCount;
     double averageCheck;

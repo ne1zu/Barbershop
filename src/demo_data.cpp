@@ -150,32 +150,45 @@ namespace {
         }
     }
 
-    std::string transliterate(const std::string& text) {
+    using LoginSet = std::set<std::string, std::less<>>;
+
+    const char* letterFor(unsigned char first, unsigned char second) {
         static const std::array<const char*, 32> letters = { "a", "b", "v", "g", "d", "e", "zh", "z", "i", "y", "k",
             "l", "m", "n", "o", "p", "r", "s", "t", "u", "f", "kh", "ts", "ch", "sh", "shch", "", "y", "", "e", "yu",
             "ya" };
+        if ((first == 0xD0 && second == 0x81) || (first == 0xD1 && second == 0x91)) return "e";
+        int index = -1;
+        if (first == 0xD0 && second >= 0x90 && second <= 0xAF) index = second - 0x90;
+        else if (first == 0xD0 && second >= 0xB0 && second <= 0xBF) index = second - 0xB0;
+        else if (first == 0xD1 && second >= 0x80 && second <= 0x8F) index = 16 + second - 0x80;
+        return index < 0 ? "" : letters[static_cast<std::size_t>(index)];
+    }
+
+    std::string transliterate(std::string_view text) {
         std::string result;
-        for (std::size_t i = 0; i < text.size(); ++i) {
-            const unsigned char first = static_cast<unsigned char>(text[i]);
+        std::size_t position = 0;
+        while (position < text.size()) {
+            const auto first = static_cast<unsigned char>(text[position]);
             if (first < 0x80) {
                 result += static_cast<char>(std::tolower(first));
-                continue;
+                position += 1;
             }
-            if (i + 1 >= text.size()) break;
-            const int code = ((first & 0x1F) << 6) | (static_cast<unsigned char>(text[i + 1]) & 0x3F);
-            ++i;
-            if (code == 0x0451 || code == 0x0401) result += "e";
-            else if (code >= 0x0410 && code <= 0x042F) result += letters[static_cast<std::size_t>(code - 0x0410)];
-            else if (code >= 0x0430 && code <= 0x044F) result += letters[static_cast<std::size_t>(code - 0x0430)];
+            else if (position + 1 < text.size()) {
+                result += letterFor(first, static_cast<unsigned char>(text[position + 1]));
+                position += 2;
+            }
+            else {
+                position += 1;
+            }
         }
         return result;
     }
 
-    std::string uniqueClientLogin(const std::string& fullName, std::set<std::string>& usedLogins) {
+    std::string uniqueClientLogin(std::string_view fullName, LoginSet& usedLogins) {
         const std::size_t space = fullName.find(' ');
         const std::string name = transliterate(fullName.substr(0, space));
         std::string login = name;
-        if (usedLogins.count(login) > 0 && space != std::string::npos) {
+        if (usedLogins.count(login) > 0 && space != std::string_view::npos) {
             login = name + "_" + transliterate(fullName.substr(space + 1));
         }
         usedLogins.insert(login);
@@ -267,8 +280,8 @@ namespace {
             if (!appointment->isPaid() || withoutReview.count(appointment->getId()) > 0) continue;
             if (rng.next(100) >= 70) continue;
             double target = 4.5;
-            for (const auto& entry : targets) {
-                if (entry.first == appointment->getMaster()->getId()) target = entry.second;
+            for (const auto& [masterId, masterTarget] : targets) {
+                if (masterId == appointment->getMaster()->getId()) target = masterTarget;
             }
             const int rating = demoRatingFor(target, rng);
             DateTime createdAt = appointment->getEnd().addMinutes(30 + rng.next(36 * 60));
@@ -361,11 +374,11 @@ void fillDemoData(Barbershop& shop) {
     auto sergey = std::make_shared<Client>("Сергей Волков", "+375291110002");
     auto oleg = std::make_shared<Client>("Олег Смирнов", "+375291110003");
     auto pavel = std::make_shared<Client>("Павел Лебедев", "+375291110004");
-    std::set<std::string> usedLogins = { "admin", "alex", "ivan", "max", "artem", "denis", "nikita", "roman", "kirill" };
-    for (const auto& entry : std::vector<std::pair<std::shared_ptr<Client>, std::string>>{
+    LoginSet usedLogins = { "admin", "alex", "ivan", "max", "artem", "denis", "nikita", "roman", "kirill" };
+    for (const auto& [client, login] : std::vector<std::pair<std::shared_ptr<Client>, std::string>>{
         { dmitry, "dmitry" }, { sergey, "sergey" }, { oleg, "oleg" }, { pavel, "pavel" } }) {
-        giveCredentials(*entry.first, entry.second);
-        usedLogins.insert(entry.second);
+        giveCredentials(*client, login);
+        usedLogins.insert(login);
     }
     shop += dmitry;
     shop += sergey;

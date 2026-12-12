@@ -15,8 +15,12 @@ struct SlotRequest {
 struct SlotOption {
     std::shared_ptr<Master> master;
     DateTime start;
-    double price;
-    int score;
+    double price = 0.0;
+    int score = 0;
+
+    SlotOption() = default;
+    SlotOption(std::shared_ptr<Master> masterValue, const DateTime& startValue, double priceValue, int scoreValue)
+        : master(masterValue), start(startValue), price(priceValue), score(scoreValue) {}
 };
 
 std::vector<DateTime> findFreeStartTimes(const Barbershop& shop, const Master& master, const Client* client,

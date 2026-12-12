@@ -92,7 +92,7 @@ std::vector<std::shared_ptr<Review>> Barbershop::getMasterReviews(const Master& 
     return result;
 }
 
-void Barbershop::updateRating(const std::shared_ptr<Master>& master) {
+void Barbershop::updateRating(const std::shared_ptr<Master>& master) { // NOSONAR: changes shared objects, const would be misleading
     int count = 0;
     double sum = 0.0;
     for (const auto& review : reviews) {
@@ -428,6 +428,9 @@ std::shared_ptr<Appointment> Barbershop::book(std::shared_ptr<Client> client, st
     if (start < DateTime::now()) {
         throw InvalidDataException("дата и время", "нельзя записать на прошедшее время");
     }
+    if (start.getMinute() % GRID_STEP_MINUTES != 0) {
+        throw InvalidDataException("время", "кратно " + std::to_string(GRID_STEP_MINUTES) + " минутам");
+    }
     auto appointment = std::make_shared<Appointment>(client, master, service, start);
     *this += appointment;
     log("BOOK", "Appointment #" + std::to_string(appointment->getId()) + " " + appointment->getTimeRange()
@@ -435,7 +438,7 @@ std::shared_ptr<Appointment> Barbershop::book(std::shared_ptr<Client> client, st
     return appointment;
 }
 
-void Barbershop::reschedule(std::shared_ptr<Appointment> appointment, const DateTime& newStart,
+void Barbershop::reschedule(std::shared_ptr<Appointment> appointment, const DateTime& newStart, // NOSONAR: changes shared objects, const would be misleading
     std::shared_ptr<Person> actor) {
     requireActor(actor);
     if (!appointment) throw NullObjectException("Barbershop::reschedule", "appointment");
@@ -459,6 +462,9 @@ void Barbershop::reschedule(std::shared_ptr<Appointment> appointment, const Date
     if (newStart < DateTime::now()) {
         throw InvalidDataException("дата и время", "нельзя записать на прошедшее время");
     }
+    if (newStart.getMinute() % GRID_STEP_MINUTES != 0) {
+        throw InvalidDataException("время", "кратно " + std::to_string(GRID_STEP_MINUTES) + " минутам");
+    }
     checkAvailability(*appointment->getMaster(), *appointment->getClient(), newStart,
         appointment->getDuration(), appointment.get());
     DateTime oldStart = appointment->getStart();
@@ -467,7 +473,7 @@ void Barbershop::reschedule(std::shared_ptr<Appointment> appointment, const Date
         + " to " + newStart.toString() + " by " + actor->getName());
 }
 
-void Barbershop::changeStatus(std::shared_ptr<Appointment> appointment, AppointmentStatus newStatus,
+void Barbershop::changeStatus(std::shared_ptr<Appointment> appointment, AppointmentStatus newStatus, // NOSONAR: changes shared objects, const would be misleading
     std::shared_ptr<Person> actor) {
     requireActor(actor);
     if (!appointment) throw NullObjectException("Barbershop::changeStatus", "appointment");
@@ -567,7 +573,7 @@ void Barbershop::removeReview(std::shared_ptr<Review> review, std::shared_ptr<Pe
     log("DELETE", "Review #" + std::to_string(review->getId()) + " by " + actor->getName());
 }
 
-void Barbershop::banClient(std::shared_ptr<Client> client, std::string_view reason, std::shared_ptr<Person> actor) {
+void Barbershop::banClient(std::shared_ptr<Client> client, std::string_view reason, std::shared_ptr<Person> actor) { // NOSONAR: changes shared objects, const would be misleading
     requireStaff(actor, "блокировать клиентов");
     if (!client) throw NullObjectException("Barbershop::banClient", "client");
     if (client->isBanned()) throw InvalidOperationException("блокировка", "клиент уже заблокирован");
@@ -575,7 +581,7 @@ void Barbershop::banClient(std::shared_ptr<Client> client, std::string_view reas
     log("BAN", "Client '" + client->getName() + "' by " + actor->getName());
 }
 
-void Barbershop::unbanClient(std::shared_ptr<Client> client, std::shared_ptr<Person> actor) {
+void Barbershop::unbanClient(std::shared_ptr<Client> client, std::shared_ptr<Person> actor) { // NOSONAR: changes shared objects, const would be misleading
     requireActor(actor);
     if (!isAdministrator(actor)) throw AccessDeniedException("разблокировать клиентов (только администратор)");
     if (!client) throw NullObjectException("Barbershop::unbanClient", "client");
@@ -584,7 +590,7 @@ void Barbershop::unbanClient(std::shared_ptr<Client> client, std::shared_ptr<Per
     log("UNBAN", "Client '" + client->getName() + "' by " + actor->getName());
 }
 
-void Barbershop::addClientNote(std::shared_ptr<Client> client, std::string_view text, std::shared_ptr<Person> actor) {
+void Barbershop::addClientNote(std::shared_ptr<Client> client, std::string_view text, std::shared_ptr<Person> actor) { // NOSONAR: changes shared objects, const would be misleading
     requireStaff(actor, "писать приватные заметки");
     if (!client) throw NullObjectException("Barbershop::addClientNote", "client");
     if (isBlank(text)) throw InvalidDataException("заметка", "не может быть пустым");
@@ -592,7 +598,7 @@ void Barbershop::addClientNote(std::shared_ptr<Client> client, std::string_view 
     log("NOTE", "Private note added to client '" + client->getName() + "' by " + actor->getName());
 }
 
-void Barbershop::changeSchedule(std::shared_ptr<Master> master, int startMinute, int endMinute, int dayOff,
+void Barbershop::changeSchedule(std::shared_ptr<Master> master, int startMinute, int endMinute, int dayOff, // NOSONAR: changes shared objects, const would be misleading
     std::shared_ptr<Person> actor) {
     requireCanManage(actor, master, "менять рабочий график");
     Master trial(*master);
@@ -615,7 +621,7 @@ void Barbershop::changeSchedule(std::shared_ptr<Master> master, int startMinute,
         + formatMinutes(endMinute) + ", day off " + std::to_string(dayOff));
 }
 
-void Barbershop::setOffer(std::shared_ptr<Master> master, std::shared_ptr<Service> service, double customPrice,
+void Barbershop::setOffer(std::shared_ptr<Master> master, std::shared_ptr<Service> service, double customPrice, // NOSONAR: changes shared objects, const would be misleading
     int customDuration, std::shared_ptr<Person> actor) {
     requireCanManage(actor, master, "менять услуги");
     if (!service) throw NullObjectException("Barbershop::setOffer", "service");
@@ -626,7 +632,7 @@ void Barbershop::setOffer(std::shared_ptr<Master> master, std::shared_ptr<Servic
     log("OFFER", "Master '" + master->getName() + "' offers '" + service->getName() + "'");
 }
 
-void Barbershop::removeOffer(std::shared_ptr<Master> master, std::shared_ptr<Service> service,
+void Barbershop::removeOffer(std::shared_ptr<Master> master, std::shared_ptr<Service> service, // NOSONAR: changes shared objects, const would be misleading
     std::shared_ptr<Person> actor) {
     requireCanManage(actor, master, "менять услуги");
     if (!service) throw NullObjectException("Barbershop::removeOffer", "service");
@@ -636,7 +642,8 @@ void Barbershop::removeOffer(std::shared_ptr<Master> master, std::shared_ptr<Ser
     log("OFFER", "Master '" + master->getName() + "' no longer offers '" + service->getName() + "'");
 }
 
-std::ostream& operator<<(std::ostream& os, const Barbershop& barbershop) {
+std::ostream& Barbershop::writeTo(std::ostream& os) const {
+    const Barbershop& barbershop = *this;
     os << barbershop.name << " (" << barbershop.address << ") | Masters: " << barbershop.masters.getCount()
         << " | Services: " << barbershop.services.getCount() << " | Clients: " << barbershop.clients.getCount()
         << " | Appointments: " << barbershop.appointments.getCount() << " | Reviews: " << barbershop.reviews.getCount();

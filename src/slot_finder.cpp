@@ -66,7 +66,7 @@ namespace {
         for (int dayIndex = 0; dayIndex < request.days; ++dayIndex) {
             DateTime day = request.firstDay.addDays(dayIndex);
             std::vector<DateTime> times = findFreeStartTimes(shop, *master, request.client.get(), day, duration);
-            for (const DateTime& time : times) options.push_back({ master, time, price, 0 });
+            for (const DateTime& time : times) options.emplace_back(master, time, price, 0);
         }
     }
 }

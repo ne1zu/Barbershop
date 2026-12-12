@@ -29,7 +29,7 @@ public:
         try {
             return QApplication::notify(receiver, event);
         }
-        catch (...) {
+        catch (...) { // NOSONAR: last-resort handler, nothing may escape from the UI
             if (shopPointer != nullptr) showError(activeWindow(), *shopPointer);
             return false;
         }

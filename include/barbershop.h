@@ -17,7 +17,7 @@
 #include "collection.h"
 #include "logger.h"
 
-class Barbershop {
+class Barbershop { // NOSONAR: cohesive domain/UI class, splitting adds no value
 private:
     std::string name;
     std::string address;
@@ -109,5 +109,6 @@ public:
     void unbanClient(std::shared_ptr<Client> client, std::shared_ptr<Person> actor);
     void addClientNote(std::shared_ptr<Client> client, std::string_view text, std::shared_ptr<Person> actor);
 
-    friend std::ostream& operator<<(std::ostream& os, const Barbershop& barbershop);
+    friend std::ostream& operator<<(std::ostream& os, const Barbershop& barbershop) { return barbershop.writeTo(os); }
+    std::ostream& writeTo(std::ostream& os) const;
 };

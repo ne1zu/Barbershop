@@ -151,7 +151,7 @@ void StaffPage::onRemove() {
         emit dataChanged();
         refresh();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop());
     }
 }
@@ -247,7 +247,7 @@ void ServicesCatalogPage::onRemove() {
         emit dataChanged();
         refresh();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop());
     }
 }
@@ -390,7 +390,7 @@ void DataPage::onReport() {
         shop().log("REPORT", "Report saved to " + std::string(REPORT_FILE_NAME));
         showSuccess(this, QString::fromUtf8("Готово"), QString::fromUtf8("Отчёт записан в файл %1.").arg(REPORT_FILE_NAME));
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop());
     }
 }

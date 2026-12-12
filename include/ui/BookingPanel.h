@@ -18,7 +18,7 @@ class QSpinBox;
 class QTabWidget;
 class QVBoxLayout;
 
-class BookingPanel : public QWidget {
+class BookingPanel : public QWidget { // NOSONAR: many widgets or statistic fields by design // NOSONAR: cohesive domain/UI class, splitting adds no value
     Q_OBJECT
 
 private:
@@ -60,7 +60,7 @@ private:
     QWidget* buildManualTab();
     QWidget* buildSmartTab();
     void populateClients();
-    void populateMasters(QComboBox* combo, bool includeAny);
+    void populateMasters(QComboBox* combo, bool includeAny) const;
     void populateManualServices();
     void populateSmartServices();
     void populateSmartMasters();

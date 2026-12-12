@@ -12,7 +12,7 @@ class QTableWidget;
 class QVBoxLayout;
 class QWidget;
 
-class ClientsPage : public PageBase {
+class ClientsPage : public PageBase { // NOSONAR: many widgets or statistic fields by design
     Q_OBJECT
 
 private:

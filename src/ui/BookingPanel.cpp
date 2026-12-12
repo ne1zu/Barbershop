@@ -231,7 +231,7 @@ void BookingPanel::populateClients() {
     if (keep >= 0) selectComboById(clientCombo, keep);
 }
 
-void BookingPanel::populateMasters(QComboBox* combo, bool includeAny) {
+void BookingPanel::populateMasters(QComboBox* combo, bool includeAny) const {
     int keep = combo->currentIndex() >= 0 ? combo->currentData().toInt() : -1;
     combo->clear();
     if (includeAny) combo->addItem(QString::fromUtf8("Любой мастер"), -1);
@@ -476,7 +476,7 @@ void BookingPanel::onBook() {
         updateSlots();
         finishBooking(appointment);
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop());
         updateSlots();
     }
@@ -525,7 +525,7 @@ void BookingPanel::onFind() {
         }
         showOptions();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         clearOptions();
         showError(this, shop());
     }
@@ -628,7 +628,7 @@ void BookingPanel::onOptionChosen(int index) {
         updateSlots();
         finishBooking(appointment);
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop());
     }
 }

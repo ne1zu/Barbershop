@@ -388,7 +388,7 @@ QString reviewsCountText(int count) {
 }
 
 QString ratingSummary(const Barbershop& shop, const Master& master) {
-    const int count = static_cast<int>(shop.getMasterReviews(master).size());
+    const auto count = static_cast<int>(shop.getMasterReviews(master).size());
     if (count == 0) return QString::fromUtf8("Пока нет отзывов");
     return QString::fromUtf8("★ %1  ·  %2").arg(master.getRating(), 0, 'f', 1).arg(reviewsCountText(count));
 }
@@ -629,8 +629,8 @@ void fitTableHeight(QTableWidget* table) {
 }
 
 void clearLayout(QLayout* layout) {
-    while (layout->count() > 0) {
-        std::unique_ptr<QLayoutItem> item(layout->takeAt(0));
+    while (QLayoutItem* taken = layout->takeAt(0)) {
+        std::unique_ptr<QLayoutItem> item(taken);
         if (item->widget() != nullptr) {
             item->widget()->hide();
             item->widget()->deleteLater();

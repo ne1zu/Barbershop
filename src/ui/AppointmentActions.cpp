@@ -56,7 +56,7 @@ namespace {
             ctx->shop().changeStatus(appointment, status, ctx->user());
             return true;
         }
-        catch (const std::exception&) {
+        catch (const BarbershopException&) {
             showError(parent, ctx->shop());
             return false;
         }
@@ -190,13 +190,13 @@ bool confirm(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appoi
         ctx->shop().changeStatus(appointment, AppointmentStatus::Confirmed, ctx->user());
         return true;
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(parent, ctx->shop());
         return false;
     }
 }
 
-bool markArrived(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment) {
+bool markArrived(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment) {
     if (!askConfirm(parent, QString::fromUtf8("Клиент пришёл"),
         QString::fromUtf8("Вы точно хотите отметить, что клиент пришёл?\n\n") + describe(*appointment),
         QString::fromUtf8("Да, пришёл"))) {
@@ -205,7 +205,7 @@ bool markArrived(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appoint
     return changeStatus(ctx, parent, appointment, AppointmentStatus::Arrived);
 }
 
-bool markNoShow(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment) {
+bool markNoShow(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment) {
     if (!askConfirm(parent, QString::fromUtf8("Неявка клиента"),
         QString::fromUtf8("Вы точно хотите отметить неявку? Это попадёт в статистику клиента.\n\n")
             + describe(*appointment), QString::fromUtf8("Да, неявка"))) {
@@ -214,7 +214,7 @@ bool markNoShow(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointm
     return changeStatus(ctx, parent, appointment, AppointmentStatus::NoShow);
 }
 
-bool cancel(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment) {
+bool cancel(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment) {
     if (!askConfirm(parent, QString::fromUtf8("Отмена записи"),
         QString::fromUtf8("Вы точно хотите отменить эту запись?\n\n") + describe(*appointment), QString::fromUtf8("Да, отменить запись"))) {
         return false;
@@ -226,7 +226,7 @@ bool reschedule(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointm
     try {
         checkRescheduleAllowed(ctx, *appointment);
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(parent, ctx->shop());
         return false;
     }
@@ -262,7 +262,7 @@ bool pay(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointme
             .arg(payment->getId()).arg(money(payment->getAmount()), paymentMethodText(method), receiptNote));
         return true;
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(parent, shop);
         return false;
     }
@@ -278,7 +278,7 @@ bool remove(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appoin
         ctx->shop() -= appointment;
         return true;
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(parent, ctx->shop());
         return false;
     }

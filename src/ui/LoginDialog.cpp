@@ -186,7 +186,7 @@ void LoginDialog::onDemo() {
         person = shop.loginUser(ss(source->property("login").toString()), ss(source->property("password").toString()));
         accept();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop);
     }
 }
@@ -196,7 +196,7 @@ void LoginDialog::onLogin() {
         person = shop.loginUser(ss(loginEdit->text().trimmed()), ss(passwordEdit->text()));
         accept();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop);
     }
 }
@@ -214,7 +214,7 @@ void LoginDialog::onRegister() {
         person = client;
         accept();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop);
     }
 }

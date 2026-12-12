@@ -175,7 +175,7 @@ ClientsPage::ClientsPage(AppContext* contextValue, QWidget* parent)
 QString ClientsPage::title() const { return QString::fromUtf8("Клиенты"); }
 
 std::shared_ptr<Client> ClientsPage::selected() const {
-    QListWidgetItem* item = list->currentItem();
+    const QListWidgetItem* item = list->currentItem();
     if (item == nullptr) return nullptr;
     return findClientById(ctx()->shop(), item->data(Qt::UserRole).toInt());
 }
@@ -345,7 +345,7 @@ void ClientsPage::onAddNote() {
         emit dataChanged();
         showDetails();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop());
     }
 }
@@ -368,7 +368,7 @@ void ClientsPage::onBan() {
         fillList();
         showDetails();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop());
     }
 }
@@ -387,7 +387,7 @@ void ClientsPage::onUnban() {
         fillList();
         showDetails();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop());
     }
 }
@@ -411,7 +411,7 @@ void ClientsPage::onEditVisits() {
         emit dataChanged();
         showDetails();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop());
     }
 }

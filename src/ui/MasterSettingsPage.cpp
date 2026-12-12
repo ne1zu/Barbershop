@@ -206,7 +206,7 @@ void MasterSettingsPage::onRemoveOffer() {
         emit dataChanged();
         fillOffers();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop());
     }
 }
@@ -232,7 +232,7 @@ void MasterSettingsPage::onSaveSchedule() {
         emit dataChanged();
         fillSchedule();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop());
         fillSchedule();
     }

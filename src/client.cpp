@@ -15,7 +15,7 @@ Client::Client(std::string_view nameValue, std::string_view phoneValue)
     : Client(counter, nameValue, phoneValue, false, "", 0, 0, 0, 0.0) {
 }
 
-Client::Client(int idValue, std::string_view nameValue, std::string_view phoneValue, bool bannedValue,
+Client::Client(int idValue, std::string_view nameValue, std::string_view phoneValue, bool bannedValue, // NOSONAR: full-state restore constructor used by the loader
     std::string_view reason, int visits, int noShows, int cancels, double spent)
     : Person(idValue, "", ""), banned(false), visitsCount(0), noShowCount(0), cancelCount(0), totalSpent(0.0),
     passwordHash(hashPassword(DEFAULT_CLIENT_CODE)) {

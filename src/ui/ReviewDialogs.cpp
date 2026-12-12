@@ -27,7 +27,7 @@ namespace {
     }
 }
 
-StarRow::StarRow(QWidget* parent) : QWidget(parent), buttons{} {
+StarRow::StarRow(QWidget* parent) : QWidget(parent) {
     auto* layout = new QHBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(2);
@@ -157,7 +157,7 @@ void ReviewDialog::accept() {
     catch (const InvalidDataException&) {
         showError(this, shop);
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop);
         QDialog::reject();
     }
@@ -227,7 +227,7 @@ void ReviewListDialog::removeReview(const std::shared_ptr<Review>& review) {
         changed = true;
         fillList();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop);
     }
 }
@@ -267,7 +267,7 @@ ReviewPrompt::ReviewPrompt(AppContext* contextValue, QWidget* parent)
     connect(close, &QPushButton::clicked, this, &ReviewPrompt::onDismiss);
     animation->setDuration(380);
     animation->setEasingCurve(QEasingCurve::OutCubic);
-    setVisible(false);
+    hide();
 }
 
 QPoint ReviewPrompt::restingPosition() const {
@@ -322,8 +322,7 @@ void ReviewPrompt::onRate() {
 }
 
 void ReviewPrompt::onDismiss() {
-    const std::shared_ptr<Client> me = context->client();
-    if (me) {
+    if (const std::shared_ptr<Client> me = context->client(); me) {
         for (const auto& visit : unreviewedVisits(context->shop(), *me)) dismissed.insert(visit->getId());
     }
     setVisible(false);

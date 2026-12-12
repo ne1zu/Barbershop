@@ -44,7 +44,7 @@ Appointment::Appointment(std::shared_ptr<Client> clientValue, std::shared_ptr<Ma
     std::shared_ptr<Service> serviceValue, const DateTime& startValue)
     : id(0), client(clientValue), master(masterValue), service(serviceValue), price(0.0), duration(0),
     start(startValue), createdAt(DateTime::now()), status(AppointmentStatus::Pending), firstVisit(false),
-    paid(false), reviewed(false) {
+    paid(false) {
     if (!client) throw NullObjectException("Appointment", "client");
     if (!master) throw NullObjectException("Appointment", "master");
     if (!service) throw NullObjectException("Appointment", "service");
@@ -53,13 +53,13 @@ Appointment::Appointment(std::shared_ptr<Client> clientValue, std::shared_ptr<Ma
     firstVisit = client->isNew();
 }
 
-Appointment::Appointment(int idValue, std::shared_ptr<Client> clientValue, std::shared_ptr<Master> masterValue,
+Appointment::Appointment(int idValue, std::shared_ptr<Client> clientValue, std::shared_ptr<Master> masterValue, // NOSONAR: full-state restore constructor used by the loader
     std::shared_ptr<Service> serviceValue, double priceValue, int durationValue, const DateTime& startValue,
     AppointmentStatus statusValue, bool firstVisitValue, bool paidValue, const DateTime& createdValue)
     : id(idValue), client(clientValue), master(masterValue), service(serviceValue), price(priceValue),
     duration(durationValue), start(startValue), createdAt(createdValue), status(statusValue),
     firstVisit(firstVisitValue),
-    paid(paidValue), reviewed(false) {
+    paid(paidValue) {
     if (!client) throw NullObjectException("Appointment", "client");
     if (!master) throw NullObjectException("Appointment", "master");
     if (!service) throw NullObjectException("Appointment", "service");

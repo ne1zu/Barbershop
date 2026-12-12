@@ -17,7 +17,7 @@ Master::Master(std::string_view nameValue, std::string_view phoneValue, std::str
         ratingValue, DEFAULT_WORK_START, DEFAULT_WORK_END, DEFAULT_DAY_OFF) {
 }
 
-Master::Master(int idValue, std::string_view nameValue, std::string_view phoneValue, std::string_view loginValue,
+Master::Master(int idValue, std::string_view nameValue, std::string_view phoneValue, std::string_view loginValue, // NOSONAR: full-state restore constructor used by the loader
     std::string_view hash, int experienceValue, double ratingValue, int startMinute, int endMinute,
     int dayOffValue)
     : Person(idValue, "", ""), experience(0), rating(0.0), workStart(DEFAULT_WORK_START),

@@ -282,7 +282,7 @@ namespace {
             throw FileFormatException(ctx.lineNumber,
                 "ожидалось полей: " + to_string(HEADER_FIELD_COUNT) + ", найдено: " + to_string(fields.size()));
         }
-        int version = parseInt(fields[1], ctx, "format version");
+        int version = parseInt(fields[1], ctx, "версия формата");
         if (version != FORMAT_VERSION) {
             throw FileFormatException(ctx.lineNumber,
                 "неподдерживаемая версия формата " + to_string(version) + " (поддерживается: "
@@ -296,7 +296,7 @@ namespace {
             throw FileFormatException(ctx.lineNumber,
                 "ожидался раздел «" + sectionName + "», найдено \"" + fields[0] + "\"");
         }
-        int count = parseInt(fields[1], ctx, "number of records");
+        int count = parseInt(fields[1], ctx, "число записей");
         if (count < 0) {
             throw FileFormatException(ctx.lineNumber,
                 "число записей не может быть отрицательным, найдено " + to_string(count));
@@ -317,10 +317,10 @@ namespace {
         int count = readSectionHeader(ctx, SERVICES_SECTION);
         for (int i = 0; i < count; i++) {
             vector<string> f = readFields(ctx, SERVICE_FIELD_COUNT);
-            int id = parseId(f[0], ctx, "service id");
-            requireNewId(ctx.services, id, ctx, "Service");
-            double price = parseDouble(f[2], ctx, "price");
-            int length = parseInt(f[3], ctx, "duration");
+            int id = parseId(f[0], ctx, "номер услуги");
+            requireNewId(ctx.services, id, ctx, "Услуга");
+            double price = parseDouble(f[2], ctx, "цена");
+            int length = parseInt(f[3], ctx, "длительность");
             auto service = make_shared<Service>(id, f[1], price, length);
             *ctx.shop += service;
             ctx.services[id] = service;
@@ -346,20 +346,20 @@ namespace {
                 throw FileFormatException(ctx.lineNumber,
                     "ожидалось полей: " + to_string(CLIENT_FIELD_COUNT) + ", найдено: " + to_string(f.size()));
             }
-            int id = parseId(f[0], ctx, "client id");
-            requireNewId(ctx.clients, id, ctx, "Client");
-            bool banned = parseFlag(f[3], ctx, "banned");
+            int id = parseId(f[0], ctx, "номер клиента");
+            requireNewId(ctx.clients, id, ctx, "Клиент");
+            bool banned = parseFlag(f[3], ctx, "признак бана");
             if (!banned && !f[4].empty()) {
                 throw FileFormatException(ctx.lineNumber, "у незаблокированного клиента не может быть причины блокировки");
             }
-            int visits = parseInt(f[5], ctx, "visits");
+            int visits = parseInt(f[5], ctx, "визиты");
             int noShows = parseInt(f[6], ctx, "no-shows");
-            int cancels = parseInt(f[7], ctx, "cancellations");
-            double spent = parseDouble(f[8], ctx, "spent");
+            int cancels = parseInt(f[7], ctx, "число отмен");
+            double spent = parseDouble(f[8], ctx, "потрачено");
             auto client = make_shared<Client>(id, f[1], f[2], banned, f[4], visits, noShows,
                 cancels, spent);
             if (f[9].size() != PASSWORD_HASH_LENGTH) {
-                throw FileFormatException(ctx.lineNumber, "поле «password» повреждено");
+                throw FileFormatException(ctx.lineNumber, "поле «пароль» повреждено");
             }
             client->setPasswordHash(f[9]);
             client->setLogin(hasLogin ? f[10] : legacyClientLogin(id, f[2]));
@@ -372,7 +372,7 @@ namespace {
         int count = readSectionHeader(ctx, NOTES_SECTION);
         for (int i = 0; i < count; i++) {
             vector<string> f = readFields(ctx, NOTE_FIELD_COUNT);
-            requireExisting(ctx.clients, parseId(f[0], ctx, "client id"), ctx, "Client")->addNote(f[1]);
+            requireExisting(ctx.clients, parseId(f[0], ctx, "номер клиента"), ctx, "Клиент")->addNote(f[1]);
         }
     }
 
@@ -380,13 +380,13 @@ namespace {
         int count = readSectionHeader(ctx, MASTERS_SECTION);
         for (int i = 0; i < count; i++) {
             vector<string> f = readFields(ctx, MASTER_FIELD_COUNT);
-            int id = parseId(f[0], ctx, "master id");
-            requireNewId(ctx.masters, id, ctx, "Master");
-            int experience = parseInt(f[5], ctx, "experience");
-            double rating = parseDouble(f[6], ctx, "rating");
-            int workStart = parseInt(f[7], ctx, "work start");
-            int workEnd = parseInt(f[8], ctx, "work end");
-            int dayOff = parseInt(f[9], ctx, "day off");
+            int id = parseId(f[0], ctx, "номер мастера");
+            requireNewId(ctx.masters, id, ctx, "Мастер");
+            int experience = parseInt(f[5], ctx, "стаж");
+            double rating = parseDouble(f[6], ctx, "оценка");
+            int workStart = parseInt(f[7], ctx, "начало работы");
+            int workEnd = parseInt(f[8], ctx, "конец работы");
+            int dayOff = parseInt(f[9], ctx, "выходной");
             auto master = make_shared<Master>(id, f[1], f[2], f[3], f[4], experience, rating,
                 workStart, workEnd, dayOff);
             *ctx.shop += master;
@@ -398,10 +398,10 @@ namespace {
         int count = readSectionHeader(ctx, OFFERS_SECTION);
         for (int i = 0; i < count; i++) {
             vector<string> f = readFields(ctx, OFFER_FIELD_COUNT);
-            shared_ptr<Master> master = requireExisting(ctx.masters, parseId(f[0], ctx, "master id"), ctx, "Master");
-            shared_ptr<Service> service = requireExisting(ctx.services, parseId(f[1], ctx, "service id"), ctx, "Service");
-            double price = parseDouble(f[2], ctx, "custom price");
-            int duration = parseInt(f[3], ctx, "custom duration");
+            shared_ptr<Master> master = requireExisting(ctx.masters, parseId(f[0], ctx, "номер мастера"), ctx, "Мастер");
+            shared_ptr<Service> service = requireExisting(ctx.services, parseId(f[1], ctx, "номер услуги"), ctx, "Услуга");
+            double price = parseDouble(f[2], ctx, "своя цена");
+            int duration = parseInt(f[3], ctx, "своя длительность");
             if (master->canPerform(*service)) {
                 throw FileFormatException(ctx.lineNumber,
                     "мастер «" + master->getName() + "» уже оказывает услугу «" + service->getName() + "»");
@@ -418,7 +418,7 @@ namespace {
         set<int> usedIds;
         for (int i = 0; i < count; i++) {
             vector<string> f = readFields(ctx, ADMINISTRATOR_FIELD_COUNT);
-            int id = parseId(f[0], ctx, "administrator id");
+            int id = parseId(f[0], ctx, "номер администратора");
             if (!usedIds.insert(id).second) {
                 throw FileFormatException(ctx.lineNumber, "повторяющийся номер администратора: " + to_string(id));
             }
@@ -435,21 +435,21 @@ namespace {
                 throw FileFormatException(ctx.lineNumber,
                     "ожидалось полей: " + to_string(APPOINTMENT_FIELD_COUNT) + ", найдено: " + to_string(f.size()));
             }
-            int id = parseId(f[0], ctx, "appointment id");
-            requireNewId(ctx.appointments, id, ctx, "Appointment");
-            shared_ptr<Client> client = requireExisting(ctx.clients, parseId(f[1], ctx, "client id"), ctx, "Client");
-            shared_ptr<Master> master = requireExisting(ctx.masters, parseId(f[2], ctx, "master id"), ctx, "Master");
-            shared_ptr<Service> service = requireExisting(ctx.services, parseId(f[3], ctx, "service id"), ctx, "Service");
-            double price = parseDouble(f[4], ctx, "price");
-            int duration = parseInt(f[5], ctx, "duration");
-            DateTime start = parseDateTime(f[6], ctx, "start");
+            int id = parseId(f[0], ctx, "номер записи");
+            requireNewId(ctx.appointments, id, ctx, "Запись");
+            shared_ptr<Client> client = requireExisting(ctx.clients, parseId(f[1], ctx, "номер клиента"), ctx, "Клиент");
+            shared_ptr<Master> master = requireExisting(ctx.masters, parseId(f[2], ctx, "номер мастера"), ctx, "Мастер");
+            shared_ptr<Service> service = requireExisting(ctx.services, parseId(f[3], ctx, "номер услуги"), ctx, "Услуга");
+            double price = parseDouble(f[4], ctx, "цена");
+            int duration = parseInt(f[5], ctx, "длительность");
+            DateTime start = parseDateTime(f[6], ctx, "начало");
             AppointmentStatus status = AppointmentStatus::Pending;
             if (!parseStatus(f[7], status)) {
                 throw FileFormatException(ctx.lineNumber, "неизвестный статус \"" + f[7] + "\"");
             }
-            bool firstVisit = parseFlag(f[8], ctx, "first visit");
-            bool paid = parseFlag(f[9], ctx, "paid");
-            DateTime created = f[10].empty() ? start.addDays(-1) : parseDateTime(f[10], ctx, "created");
+            bool firstVisit = parseFlag(f[8], ctx, "первый визит");
+            bool paid = parseFlag(f[9], ctx, "признак оплаты");
+            DateTime created = f[10].empty() ? start.addDays(-1) : parseDateTime(f[10], ctx, "дата создания");
             if (const DateTime now = DateTime::now(); created.toMinutes() > now.toMinutes()) created = now.addMinutes(-(30 + (id * 37) % 600));
             auto appointment = make_shared<Appointment>(id, client, master, service, price,
                 duration, start, status, firstVisit, paid, created);
@@ -462,16 +462,16 @@ namespace {
         int count = readSectionHeader(ctx, PAYMENTS_SECTION);
         for (int i = 0; i < count; i++) {
             vector<string> f = readFields(ctx, PAYMENT_FIELD_COUNT);
-            int id = parseId(f[0], ctx, "payment id");
-            int appointmentId = parseId(f[1], ctx, "appointment id");
-            shared_ptr<Appointment> appointment = requireExisting(ctx.appointments, appointmentId, ctx, "Appointment");
-            double amount = parseDouble(f[2], ctx, "amount");
-            int discount = parseInt(f[3], ctx, "discount");
+            int id = parseId(f[0], ctx, "номер платежа");
+            int appointmentId = parseId(f[1], ctx, "номер записи");
+            shared_ptr<Appointment> appointment = requireExisting(ctx.appointments, appointmentId, ctx, "Запись");
+            double amount = parseDouble(f[2], ctx, "сумма");
+            int discount = parseInt(f[3], ctx, "скидка");
             PaymentMethod method = PaymentMethod::Cash;
             if (!parsePaymentMethod(f[4], method)) {
                 throw FileFormatException(ctx.lineNumber, "неизвестный способ оплаты \"" + f[4] + "\"");
             }
-            DateTime paidAt = parseDateTime(f[5], ctx, "payment time");
+            DateTime paidAt = parseDateTime(f[5], ctx, "время платежа");
             ctx.shop->restorePayment(make_shared<Payment>(id, appointment, amount, discount, method, paidAt));
             ctx.paidAppointmentIds.insert(appointmentId);
         }
@@ -488,11 +488,11 @@ namespace {
         int count = readSectionHeader(ctx, REVIEWS_SECTION);
         for (int i = 0; i < count; i++) {
             vector<string> f = readFields(ctx, REVIEW_FIELD_COUNT);
-            int id = parseId(f[0], ctx, "review id");
-            int appointmentId = parseId(f[1], ctx, "appointment id");
-            shared_ptr<Appointment> appointment = requireExisting(ctx.appointments, appointmentId, ctx, "Appointment");
-            int rating = parseInt(f[2], ctx, "rating");
-            DateTime createdAt = parseDateTime(f[3], ctx, "review time");
+            int id = parseId(f[0], ctx, "номер отзыва");
+            int appointmentId = parseId(f[1], ctx, "номер записи");
+            shared_ptr<Appointment> appointment = requireExisting(ctx.appointments, appointmentId, ctx, "Запись");
+            int rating = parseInt(f[2], ctx, "оценка");
+            DateTime createdAt = parseDateTime(f[3], ctx, "время отзыва");
             ctx.shop->restoreReview(make_shared<Review>(id, appointment, rating, f[4], createdAt));
         }
     }

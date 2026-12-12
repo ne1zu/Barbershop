@@ -119,7 +119,7 @@ void RescheduleDialog::accept() {
         showError(this, shop);
         fillTimes();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop);
         QDialog::reject();
     }

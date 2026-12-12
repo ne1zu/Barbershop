@@ -114,10 +114,10 @@ void showError(QWidget* parent, const Barbershop& shop) {
     catch (const BarbershopException& error) {
         warn(parent, QString::fromUtf8("Ошибка"), qs(error.what()));
     }
-    catch (const std::exception& error) {
+    catch (const std::exception& error) { // NOSONAR: last-resort handler of the error dialog
         critical(parent, QString::fromUtf8("Непредвиденная ошибка"), qs(error.what()));
     }
-    catch (...) {
+    catch (...) { // NOSONAR: last-resort handler, nothing may escape from the UI
         critical(parent, QString::fromUtf8("Непредвиденная ошибка"),
             QString::fromUtf8("Исключение неизвестного типа."));
     }
@@ -125,10 +125,10 @@ void showError(QWidget* parent, const Barbershop& shop) {
     try {
         std::rethrow_exception(failure);
     }
-    catch (const std::exception& error) {
+    catch (const std::exception& error) { // NOSONAR: last-resort handler of the error dialog
         shop.log("ERROR", error.what());
     }
-    catch (...) {
+    catch (...) { // NOSONAR: last-resort handler, nothing may escape from the UI
         shop.log("ERROR", "An exception of an unknown type");
     }
 }

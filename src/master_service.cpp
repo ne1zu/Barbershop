@@ -29,7 +29,7 @@ void MasterService::setCustomPrice(double priceValue) {
 void MasterService::setCustomDuration(int durationValue) {
     if (durationValue < 0 || durationValue > MAX_SERVICE_MINUTES) {
         throw InvalidDataException("длительность", "от 0 до " + std::to_string(MAX_SERVICE_MINUTES)
-            + " (0 means the standard duration)");
+            + " (0 — стандартная длительность)");
     }
     if (durationValue % GRID_STEP_MINUTES != 0) {
         throw InvalidDataException("длительность", "кратна " + std::to_string(GRID_STEP_MINUTES) + " минутам");

@@ -26,9 +26,9 @@ namespace actions {
     ActionState stateFor(const AppContext* ctx, const std::shared_ptr<Appointment>& appointment);
 
     bool confirm(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
-    bool markArrived(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
-    bool markNoShow(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
-    bool cancel(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
+    bool markArrived(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
+    bool markNoShow(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
+    bool cancel(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
     bool reschedule(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
     bool pay(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
     bool remove(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);

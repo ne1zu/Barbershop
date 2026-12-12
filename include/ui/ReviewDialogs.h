@@ -19,7 +19,7 @@ class StarRow : public QWidget {
     Q_OBJECT
 
 private:
-    std::array<QPushButton*, 5> buttons;
+    std::array<QPushButton*, 5> buttons{};
     int current = 0;
 
     void paint(int upTo);

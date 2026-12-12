@@ -26,7 +26,7 @@ private:
     AppointmentStatus status;
     bool firstVisit;
     bool paid;
-    bool reviewed;
+    bool reviewed = false;
     static int counter;
 
     friend class Barbershop;

@@ -43,7 +43,7 @@ void Service::setPrice(double priceValue) {
 void Service::setLength(int lengthValue) {
     if (lengthValue <= 0 || lengthValue > MAX_SERVICE_MINUTES) {
         throw InvalidDataException("длительность", "от 1 до " + std::to_string(MAX_SERVICE_MINUTES)
-            + " minutes, got " + std::to_string(lengthValue));
+            + " мин., указано " + std::to_string(lengthValue));
     }
     if (lengthValue % GRID_STEP_MINUTES != 0) {
         throw InvalidDataException("длительность", "кратна " + std::to_string(GRID_STEP_MINUTES) + " минутам");

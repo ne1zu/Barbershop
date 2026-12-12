@@ -10,7 +10,8 @@ namespace {
     int countCharacters(std::string_view text) {
         int total = 0;
         for (char symbol : text) {
-            if ((static_cast<unsigned char>(symbol) & 0xC0) != 0x80) total++;
+            const auto byte = static_cast<unsigned char>(symbol);
+            if (byte < 0x80 || byte > 0xBF) total++;
         }
         return total;
     }

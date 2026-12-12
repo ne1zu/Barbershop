@@ -79,7 +79,7 @@ void ClientDialog::accept() {
         created = client;
         QDialog::accept();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop);
     }
 }
@@ -112,7 +112,7 @@ void MasterDialog::accept() {
         shop += master;
         QDialog::accept();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop);
     }
 }
@@ -143,7 +143,7 @@ void AdminDialog::accept() {
         shop += admin;
         QDialog::accept();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop);
     }
 }
@@ -218,7 +218,7 @@ void ServiceDialog::accept() {
         }
         QDialog::accept();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop);
     }
 }
@@ -248,7 +248,7 @@ void MasterProfileDialog::accept() {
         shop.log("EDIT", "Master '" + master->getName() + "': experience " + std::to_string(master->getExperience()));
         QDialog::accept();
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, shop);
     }
 }
@@ -301,7 +301,7 @@ void OfferDialog::accept() {
     catch (const InvalidDataException&) {
         showError(this, context->shop());
     }
-    catch (const std::exception&) {
+    catch (const BarbershopException&) {
         showError(this, context->shop());
         QDialog::reject();
     }
