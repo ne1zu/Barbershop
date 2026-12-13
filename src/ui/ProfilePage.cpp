@@ -13,17 +13,7 @@
 
 ProfilePage::ProfilePage(AppContext* contextValue, QWidget* parent)
     : PageBase(contextValue, parent), progress(makeQt<QProgressBar>()) {
-    auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(28, 20, 20, 20);
-    auto* scroll = makeQt<QScrollArea>();
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    outer->addWidget(scroll);
-    auto* inner = makeQt<QWidget>();
-    scroll->setWidget(inner);
-    auto* root = new QVBoxLayout(inner);
-    root->setContentsMargins(0, 0, 8, 0);
-    root->setSpacing(16);
+    auto* root = makeScrollContent(this);
 
     bannerLabel = makeLabel(QString::fromUtf8("Онлайн-запись для вашего аккаунта недоступна. Обратитесь к администратору барбершопа."),
         "dangerBanner");

@@ -36,7 +36,8 @@ namespace {
             throw InvalidOperationException("перенос", "оплаченную запись перенести нельзя");
         }
         if (!appointment.isActive()) {
-            throw InvalidStatusTransitionException(statusText(appointment.getStatus()).toStdString(), "перенесена");
+            throw InvalidOperationException("перенос", "запись в статусе «" + statusText(appointment.getStatus()).toStdString()
+                + "» уже нельзя перенести");
         }
         if (appointment.getClient()->isBanned()) {
             throw ClientBannedException(appointment.getClient()->getName());

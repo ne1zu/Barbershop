@@ -85,7 +85,7 @@ QInputDialog QLabel { color: @TEXT; }
 #card { background: @CARD; border: 1px solid @BORDERSOFT; border-radius: 14px; }
 #optionCard { background: @CARD; border: 1px solid @BORDERSOFT; border-radius: 12px; }
 #optionCard:hover { border: 1px solid @ACCENT; }
-#heroPanel { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #2a2218, stop:1 #0f0f11); border-right: 1px solid @BORDERSOFT; }
+#heroPanel { background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 @SIDEBAR, stop:1 #0f0f11); border-right: 1px solid @BORDERSOFT; }
 #heroTitle { font-size: 30px; font-weight: 700; color: @ACCENT; }
 #heroText { color: #b9b2a6; font-size: 14px; }
 #heroLogo { background: @ACCENT; color: @ACCENTDARK; border-radius: 16px; font-size: 30px; font-weight: 700; }

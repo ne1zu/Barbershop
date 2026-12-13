@@ -57,7 +57,6 @@ LoginDialog::LoginDialog(Barbershop& shopValue, QWidget* parent)
     about->setWordWrap(true);
     heroLayout->addWidget(about);
     heroLayout->addStretch(1);
-    heroLayout->addWidget(makeLabel(QString::fromUtf8("Премиальный груминг · CRM"), "mutedSmall"));
     root->addWidget(hero);
 
     auto* right = makeQt<QWidget>();

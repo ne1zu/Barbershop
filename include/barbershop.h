@@ -92,7 +92,7 @@ public:
     void changeStatus(std::shared_ptr<Appointment> appointment, AppointmentStatus newStatus,
         std::shared_ptr<Person> actor);
     std::shared_ptr<Payment> pay(std::shared_ptr<Appointment> appointment, PaymentMethod method,
-        std::shared_ptr<Person> actor);
+        std::shared_ptr<Person> actor, const DateTime& paidAt = DateTime::now());
 
     void changeSchedule(std::shared_ptr<Master> master, int startMinute, int endMinute, int dayOff,
         std::shared_ptr<Person> actor);

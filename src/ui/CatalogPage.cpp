@@ -12,17 +12,7 @@
 #include "UiUtils.h"
 
 CatalogPage::CatalogPage(AppContext* contextValue, QWidget* parent) : PageBase(contextValue, parent) {
-    auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(28, 20, 20, 20);
-    auto* scroll = makeQt<QScrollArea>();
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    outer->addWidget(scroll);
-    auto* inner = makeQt<QWidget>();
-    scroll->setWidget(inner);
-    listLayout = new QVBoxLayout(inner);
-    listLayout->setContentsMargins(0, 0, 8, 0);
-    listLayout->setSpacing(16);
+    listLayout = makeScrollContent(this);
     bookGroup = new QButtonGroup(this);
     connect(bookGroup, &QButtonGroup::idClicked, this, &CatalogPage::onBookClicked);
     reviewsGroup = new QButtonGroup(this);

@@ -82,7 +82,9 @@ namespace {
         }
         else {
             shop.changeStatus(appointment, AppointmentStatus::Arrived, owner);
-            shop.pay(appointment, rng.next(100) < 60 ? PaymentMethod::Card : PaymentMethod::Cash, owner);
+            const DateTime now = DateTime::now();
+            const DateTime paidAt = appointment->getEnd().toMinutes() > now.toMinutes() ? now : appointment->getEnd();
+            shop.pay(appointment, rng.next(100) < 60 ? PaymentMethod::Card : PaymentMethod::Cash, owner, paidAt);
         }
     }
 

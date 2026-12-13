@@ -453,12 +453,16 @@ void Barbershop::reschedule(std::shared_ptr<Appointment> appointment, const Date
         throw InvalidOperationException("перенос", "оплаченную запись перенести нельзя");
     }
     if (!appointment->isActive()) {
-        throw InvalidStatusTransitionException(statusTitle(appointment->getStatus()), "перенесена");
+        throw InvalidOperationException("перенос", "запись в статусе «" + statusTitle(appointment->getStatus())
+            + "» уже нельзя перенести");
     }
     if (appointment->getClient()->isBanned()) {
         throw ClientBannedException(appointment->getClient()->getName());
     }
-    checkClientTimeLimit(actor, *appointment, "reschedule");
+    if (!appointment->getMaster()->canPerform(*appointment->getService())) {
+        throw ServiceNotOfferedException(appointment->getMaster()->getName(), appointment->getService()->getName());
+    }
+    checkClientTimeLimit(actor, *appointment, "перенос");
     if (newStart < DateTime::now()) {
         throw InvalidDataException("дата и время", "нельзя записать на прошедшее время");
     }
@@ -492,7 +496,7 @@ void Barbershop::changeStatus(std::shared_ptr<Appointment> appointment, Appointm
 
     DateTime now = DateTime::now();
     if (newStatus == AppointmentStatus::Cancelled) {
-        checkClientTimeLimit(actor, *appointment, "cancel");
+        checkClientTimeLimit(actor, *appointment, "отмена");
         appointment->getClient()->registerCancel();
     }
     else if (newStatus == AppointmentStatus::Arrived) {
@@ -514,7 +518,7 @@ void Barbershop::changeStatus(std::shared_ptr<Appointment> appointment, Appointm
 }
 
 std::shared_ptr<Payment> Barbershop::pay(std::shared_ptr<Appointment> appointment, PaymentMethod method,
-    std::shared_ptr<Person> actor) {
+    std::shared_ptr<Person> actor, const DateTime& paidAt) {
     requireActor(actor);
     if (!appointment) throw NullObjectException("Barbershop::pay", "appointment");
     if (!isAdministrator(actor)) throw AccessDeniedException("принимать оплату");
@@ -522,12 +526,14 @@ std::shared_ptr<Payment> Barbershop::pay(std::shared_ptr<Appointment> appointmen
         throw InvalidOperationException("оплата", "сначала отметьте, что клиент пришёл");
     }
     if (appointment->isPaid()) throw InvalidOperationException("оплата", "запись уже оплачена");
+    if (paidAt.toMinutes() > DateTime::now().toMinutes()) {
+        throw InvalidDataException("время оплаты", "не может быть в будущем");
+    }
 
     std::shared_ptr<Client> client = appointment->getClient();
     int discount = client->getDiscountPercent();
     double amount = roundMoney(appointment->getPrice() * client->getPriceFactor());
-    auto payment = std::make_shared<Payment>(appointment, amount, discount, method,
-        DateTime::now());
+    auto payment = std::make_shared<Payment>(appointment, amount, discount, method, paidAt);
     payments.add(payment);
     appointment->markPaid();
     client->registerVisit(amount);
@@ -636,6 +642,18 @@ void Barbershop::removeOffer(std::shared_ptr<Master> master, std::shared_ptr<Ser
     std::shared_ptr<Person> actor) {
     requireCanManage(actor, master, "менять услуги");
     if (!service) throw NullObjectException("Barbershop::removeOffer", "service");
+    const DateTime now = DateTime::now();
+    int upcoming = 0;
+    for (const auto& appointment : appointments) {
+        if (appointment->occupiesTime() && appointment->getMaster().get() == master.get()
+            && appointment->getService().get() == service.get() && appointment->getStart() > now) {
+            upcoming++;
+        }
+    }
+    if (upcoming > 0) {
+        throw LinkViolationException("услуги «" + service->getName() + "» мастера «" + master->getName() + "»",
+            std::to_string(upcoming) + " будущих записей используют эту услугу, сначала перенесите или отмените их");
+    }
     if (!master->removeOffer(service->getId())) {
         throw ObjectNotFoundException("Услуга мастера", service->getName());
     }

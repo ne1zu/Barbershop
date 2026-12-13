@@ -74,7 +74,7 @@ void Master::setWorkHours(int startMinute, int endMinute) {
         throw InvalidDataException("рабочие часы", "начало должно быть раньше конца в пределах суток");
     }
     if (startMinute % GRID_STEP_MINUTES != 0 || endMinute % GRID_STEP_MINUTES != 0) {
-        throw InvalidDataException("рабочие часы", "кратны " + std::to_string(GRID_STEP_MINUTES) + " мин.");
+        throw InvalidDataException("рабочие часы", "кратны " + std::to_string(GRID_STEP_MINUTES) + " минутам");
     }
     workStart = startMinute;
     workEnd = endMinute;

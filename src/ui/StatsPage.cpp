@@ -7,7 +7,14 @@
 #include <QScrollArea>
 #include <QTableWidget>
 #include <QVBoxLayout>
+#include <QPainter>
 #include <QPushButton>
+#include <QRegularExpression>
+#include <QToolTip>
+#include <QVariantAnimation>
+#include <QMouseEvent>
+#include <array>
+#include <cmath>
 #include "ReviewDialogs.h"
 #include "UiUtils.h"
 #include "config.h"
@@ -26,18 +33,402 @@ namespace {
     }
 }
 
+namespace {
+    const QColor CHART_GOLD("#e6c9a2");
+    const QColor CHART_GOLD_DARK("#8c7556");
+    const QColor CHART_CELL("#232328");
+    const QColor CHART_MUTED("#8a8a93");
+
+    double clamp01(double value) { return std::max(0.0, std::min(1.0, value)); }
+    double easeOut(double value) { return 1.0 - std::pow(1.0 - clamp01(value), 3.0); }
+
+    QColor mix(const QColor& from, const QColor& to, double amount) {
+        const double t = clamp01(amount);
+        return QColor::fromRgbF(from.redF() + (to.redF() - from.redF()) * t,
+            from.greenF() + (to.greenF() - from.greenF()) * t, from.blueF() + (to.blueF() - from.blueF()) * t);
+    }
+
+    class AnimatedChart : public QWidget {
+    private:
+        QVariantAnimation* animation;
+        bool started = false;
+
+    protected:
+        double progress = 0.0;
+
+        void showEvent(QShowEvent* event) override {
+            QWidget::showEvent(event);
+            if (started) return;
+            started = true;
+            animation->start();
+        }
+
+    public:
+        AnimatedChart(int durationMs, QWidget* parent) : QWidget(parent), animation(makeQt<QVariantAnimation>(this)) {
+            animation->setStartValue(0.0);
+            animation->setEndValue(1.0);
+            animation->setDuration(durationMs);
+            connect(animation, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
+                progress = value.toDouble();
+                update();
+            });
+        }
+    };
+
+    using HeatCounts = std::array<std::array<int, 24>, 7>;
+
+    HeatCounts loadByWeekdayHour(const Barbershop& shop, const Master* onlyMaster) {
+        HeatCounts counts{};
+        for (const auto& appointment : shop.getAppointments()) {
+            if (onlyMaster != nullptr && appointment->getMaster().get() != onlyMaster) continue;
+            const AppointmentStatus status = appointment->getStatus();
+            if (status == AppointmentStatus::Cancelled || status == AppointmentStatus::NoShow) continue;
+            counts[static_cast<std::size_t>(appointment->getStart().dayOfWeek())]
+                [static_cast<std::size_t>(appointment->getStart().getHour())]++;
+        }
+        return counts;
+    }
+
+    class HeatmapWidget : public AnimatedChart {
+    private:
+        HeatCounts counts;
+        int firstHour = 9;
+        int lastHour = 20;
+        int maxCount = 1;
+        int hoverRow = -1;
+        int hoverColumn = -1;
+
+        static constexpr int LEFT = 36;
+        static constexpr int TOP = 22;
+        static constexpr int CELL_HEIGHT = 30;
+        static constexpr int GAP = 3;
+        static constexpr int LEGEND = 28;
+
+        int hours() const { return lastHour - firstHour + 1; }
+        double cellWidth() const { return (width() - LEFT - 4.0) / hours(); }
+
+        QRectF cellRect(int row, int column) const {
+            const double w = cellWidth();
+            return QRectF(LEFT + column * w + GAP / 2.0, TOP + row * (CELL_HEIGHT + GAP) + GAP / 2.0, w - GAP,
+                CELL_HEIGHT);
+        }
+
+    protected:
+        void paintEvent(QPaintEvent*) override {
+            static const std::array<const char*, 7> days = { "Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс" };
+            QPainter p(this);
+            p.setRenderHint(QPainter::Antialiasing);
+            QFont small = font();
+            small.setPixelSize(11);
+            p.setFont(small);
+            const int step = cellWidth() >= 26 ? 1 : 2;
+            for (int column = 0; column < hours(); column += step) {
+                p.setPen(CHART_MUTED);
+                p.drawText(QRectF(cellRect(0, column).left(), 0, cellWidth(), TOP - 4), Qt::AlignCenter,
+                    QString::number(firstHour + column));
+            }
+            for (int row = 0; row < 7; ++row) {
+                p.setPen(CHART_MUTED);
+                p.drawText(QRectF(0, cellRect(row, 0).top(), LEFT - 6, CELL_HEIGHT), Qt::AlignRight | Qt::AlignVCenter,
+                    QString::fromUtf8(days[static_cast<std::size_t>(row)]));
+                for (int column = 0; column < hours(); ++column) {
+                    const int value = counts[static_cast<std::size_t>(row)][static_cast<std::size_t>(firstHour + column)];
+                    const double local = clamp01(progress * 1.8 - column * 0.045 - row * 0.02);
+                    const double strength = value == 0 ? 0.0 : std::pow(static_cast<double>(value) / maxCount, 0.8);
+                    const QRectF rect = cellRect(row, column);
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(mix(CHART_CELL, CHART_GOLD, strength * easeOut(local)));
+                    p.drawRoundedRect(rect, 6, 6);
+                    if (row == hoverRow && column == hoverColumn) {
+                        p.setBrush(Qt::NoBrush);
+                        p.setPen(QPen(QColor("#f1dcbd"), 1.6));
+                        p.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), 6, 6);
+                    }
+                    if (value > 0 && cellWidth() >= 28 && local > 0.7) {
+                        p.setPen(strength > 0.55 ? QColor("#17171a") : QColor("#d5d5dc"));
+                        p.drawText(rect, Qt::AlignCenter, QString::number(value));
+                    }
+                }
+            }
+            const double legendTop = TOP + 7 * (CELL_HEIGHT + GAP) + 8;
+            QLinearGradient gradient(width() - 160, 0, width() - 50, 0);
+            gradient.setColorAt(0, CHART_CELL);
+            gradient.setColorAt(1, CHART_GOLD);
+            p.setPen(Qt::NoPen);
+            p.setBrush(gradient);
+            p.drawRoundedRect(QRectF(width() - 160, legendTop + 4, 110, 8), 4, 4);
+            p.setPen(CHART_MUTED);
+            p.drawText(QRectF(width() - 226, legendTop, 60, 16), Qt::AlignRight | Qt::AlignVCenter, QString::fromUtf8("реже"));
+            p.drawText(QRectF(width() - 44, legendTop, 40, 16), Qt::AlignLeft | Qt::AlignVCenter, QString::fromUtf8("чаще"));
+        }
+
+        void mouseMoveEvent(QMouseEvent* event) override {
+            const QPointF position = event->position();
+            int row = -1;
+            int column = -1;
+            for (int r = 0; r < 7 && row < 0; ++r) {
+                for (int c = 0; c < hours(); ++c) {
+                    if (cellRect(r, c).contains(position)) {
+                        row = r;
+                        column = c;
+                        break;
+                    }
+                }
+            }
+            if (row == hoverRow && column == hoverColumn) return;
+            hoverRow = row;
+            hoverColumn = column;
+            update();
+            if (row < 0) {
+                QToolTip::hideText();
+                return;
+            }
+            static const std::array<const char*, 7> names = { "Понедельник", "Вторник", "Среда", "Четверг", "Пятница",
+                "Суббота", "Воскресенье" };
+            const int value = counts[static_cast<std::size_t>(row)][static_cast<std::size_t>(firstHour + column)];
+            QToolTip::showText(mapToGlobal(position.toPoint()), QString::fromUtf8("%1, %2:00 — записей: %3")
+                .arg(QString::fromUtf8(names[static_cast<std::size_t>(row)])).arg(firstHour + column).arg(value), this);
+        }
+
+        void leaveEvent(QEvent*) override {
+            hoverRow = -1;
+            hoverColumn = -1;
+            update();
+        }
+
+    public:
+        HeatmapWidget(const HeatCounts& countsValue, QWidget* parent) : AnimatedChart(1300, parent), counts(countsValue) {
+            setMouseTracking(true);
+            int first = 23;
+            int last = 0;
+            for (std::size_t row = 0; row < counts.size(); ++row) {
+                for (std::size_t hour = 0; hour < 24; ++hour) {
+                    if (counts[row][hour] == 0) continue;
+                    maxCount = std::max(maxCount, counts[row][hour]);
+                    first = std::min(first, static_cast<int>(hour));
+                    last = std::max(last, static_cast<int>(hour));
+                }
+            }
+            if (first <= last) {
+                firstHour = first;
+                lastHour = std::max(last, first + 5);
+                lastHour = std::min(lastHour, 23);
+            }
+            setFixedHeight(TOP + 7 * (CELL_HEIGHT + GAP) + LEGEND);
+            setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        }
+    };
+
+    struct DayRevenue {
+        QString label;
+        double amount;
+    };
+
+    std::vector<DayRevenue> revenueLastDays(const Barbershop& shop, int days) {
+        std::vector<DayRevenue> result;
+        const DateTime now = DateTime::now();
+        for (int back = days - 1; back >= 0; --back) {
+            result.push_back({ qs(now.addDays(-back).dateString()).left(5), 0.0 });
+        }
+        for (const auto& payment : shop.getPayments()) {
+            const long long back = now.dayNumber() - payment->getPaidAt().dayNumber();
+            if (back >= 0 && back < days) result[static_cast<std::size_t>(days - 1 - back)].amount += payment->getAmount();
+        }
+        return result;
+    }
+
+    class ColumnChartWidget : public AnimatedChart {
+    private:
+        std::vector<DayRevenue> items;
+        double maxValue = 1.0;
+        int hoverIndex = -1;
+
+        static constexpr int LEFT = 44;
+        static constexpr int TOP = 14;
+        static constexpr int BOTTOM = 26;
+
+        QRectF plot() const { return QRectF(LEFT, TOP, width() - LEFT - 6.0, height() - TOP - BOTTOM); }
+        double slot() const { return plot().width() / static_cast<double>(items.size()); }
+
+    protected:
+        void paintEvent(QPaintEvent*) override {
+            QPainter p(this);
+            p.setRenderHint(QPainter::Antialiasing);
+            QFont small = font();
+            small.setPixelSize(11);
+            p.setFont(small);
+            const QRectF area = plot();
+            for (int line = 0; line <= 4; ++line) {
+                const double y = area.bottom() - area.height() * line / 4.0;
+                p.setPen(QPen(QColor(255, 255, 255, line == 0 ? 40 : 16), 1));
+                p.drawLine(QPointF(area.left(), y), QPointF(area.right(), y));
+                p.setPen(CHART_MUTED);
+                p.drawText(QRectF(0, y - 8, LEFT - 6, 16), Qt::AlignRight | Qt::AlignVCenter,
+                    QString::number(maxValue * line / 4.0, 'f', 0));
+            }
+            for (std::size_t i = 0; i < items.size(); ++i) {
+                const double local = easeOut(clamp01(progress * 1.5 - static_cast<double>(i) * 0.03));
+                const double height = area.height() * items[i].amount / maxValue * local;
+                const double barWidth = slot() * 0.62;
+                const QRectF bar(area.left() + slot() * static_cast<double>(i) + (slot() - barWidth) / 2.0,
+                    area.bottom() - height, barWidth, height);
+                if (height > 0.5) {
+                    QLinearGradient gradient(bar.topLeft(), bar.bottomLeft());
+                    gradient.setColorAt(0, static_cast<int>(i) == hoverIndex ? QColor("#f1dcbd") : CHART_GOLD);
+                    gradient.setColorAt(1, CHART_GOLD_DARK);
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(gradient);
+                    p.drawRoundedRect(bar, 4, 4);
+                }
+                if (static_cast<int>(i) % 2 == 0 || items.size() <= 8) {
+                    p.setPen(CHART_MUTED);
+                    p.drawText(QRectF(area.left() + slot() * static_cast<double>(i) - 8, area.bottom() + 6, slot() + 16, 16),
+                        Qt::AlignCenter, items[i].label);
+                }
+            }
+        }
+
+        void mouseMoveEvent(QMouseEvent* event) override {
+            const QPointF position = event->position();
+            int index = -1;
+            if (plot().contains(position)) index = static_cast<int>((position.x() - plot().left()) / slot());
+            if (index == hoverIndex) return;
+            hoverIndex = index;
+            update();
+            if (index < 0 || index >= static_cast<int>(items.size())) {
+                QToolTip::hideText();
+                return;
+            }
+            const DayRevenue& item = items[static_cast<std::size_t>(index)];
+            QToolTip::showText(mapToGlobal(position.toPoint()), QString("%1: %2").arg(item.label, money(item.amount)), this);
+        }
+
+        void leaveEvent(QEvent*) override {
+            hoverIndex = -1;
+            update();
+        }
+
+    public:
+        ColumnChartWidget(const std::vector<DayRevenue>& itemsValue, QWidget* parent)
+            : AnimatedChart(1100, parent), items(itemsValue) {
+            setMouseTracking(true);
+            for (const auto& item : items) maxValue = std::max(maxValue, item.amount);
+            maxValue = std::ceil(maxValue / 4.0 / 10.0) * 40.0;
+            setFixedHeight(210);
+            setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        }
+    };
+
+    struct DonutSlice {
+        QString label;
+        int value;
+        QColor color;
+    };
+
+    class DonutWidget : public AnimatedChart {
+    private:
+        std::vector<DonutSlice> slices;
+        int total = 0;
+
+    protected:
+        void paintEvent(QPaintEvent*) override {
+            QPainter p(this);
+            p.setRenderHint(QPainter::Antialiasing);
+            const double size = std::min({ height() - 16.0, 160.0, width() * 0.36 });
+            const double ringWidth = size * 0.17;
+            const QRectF ring(14 + ringWidth / 2, (height() - size) / 2 + ringWidth / 2, size - ringWidth, size - ringWidth);
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(CHART_CELL, ringWidth));
+            p.drawEllipse(ring);
+            double start = 90.0;
+            for (const auto& slice : slices) {
+                if (slice.value == 0 || total == 0) continue;
+                const double span = 360.0 * slice.value / total * easeOut(progress);
+                p.setPen(QPen(slice.color, ringWidth, Qt::SolidLine, Qt::FlatCap));
+                p.drawArc(ring, static_cast<int>(start * 16), static_cast<int>(-std::max(0.0, span - 2.0) * 16));
+                start -= span;
+            }
+            QFont big = font();
+            big.setPixelSize(26);
+            big.setBold(true);
+            p.setFont(big);
+            p.setPen(QColor("#ededf0"));
+            p.drawText(QRectF(ring.left(), ring.center().y() - 22, ring.width(), 30), Qt::AlignCenter,
+                QString::number(static_cast<int>(std::round(total * easeOut(progress)))));
+            QFont small = font();
+            small.setPixelSize(11);
+            p.setFont(small);
+            p.setPen(CHART_MUTED);
+            p.drawText(QRectF(ring.left(), ring.center().y() + 6, ring.width(), 16), Qt::AlignCenter,
+                QString::fromUtf8("записей"));
+            const double legendX = 14 + size + 26;
+            double y = (height() - static_cast<double>(slices.size()) * 26.0) / 2.0;
+            for (const auto& slice : slices) {
+                p.setPen(Qt::NoPen);
+                p.setBrush(slice.color);
+                p.drawRoundedRect(QRectF(legendX, y + 6, 10, 10), 3, 3);
+                QFont normal = font();
+                normal.setPixelSize(13);
+                p.setFont(normal);
+                p.setPen(QColor("#d5d5dc"));
+                p.drawText(QRectF(legendX + 20, y, width() - legendX - 104, 22), Qt::AlignLeft | Qt::AlignVCenter, slice.label);
+                p.setPen(QColor("#ededf0"));
+                p.drawText(QRectF(width() - 96, y, 44, 22), Qt::AlignRight | Qt::AlignVCenter, QString::number(slice.value));
+                p.setPen(CHART_MUTED);
+                p.drawText(QRectF(width() - 50, y, 46, 22), Qt::AlignRight | Qt::AlignVCenter,
+                    total == 0 ? QString("0%") : QString("%1%").arg(100.0 * slice.value / total, 0, 'f', 0));
+                y += 26;
+            }
+        }
+
+    public:
+        DonutWidget(const std::vector<DonutSlice>& slicesValue, QWidget* parent)
+            : AnimatedChart(1200, parent), slices(slicesValue) {
+            for (const auto& slice : slices) total += slice.value;
+            setFixedHeight(190);
+            setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        }
+    };
+
+    std::vector<DonutSlice> statusSlices(int pending, int confirmed, int arrived, int noShow, int cancelled) {
+        return { { statusText(AppointmentStatus::Pending), pending, QColor("#e8b04a") },
+            { statusText(AppointmentStatus::Confirmed), confirmed, QColor("#46c28e") },
+            { statusText(AppointmentStatus::Arrived), arrived, QColor("#55b2e6") },
+            { statusText(AppointmentStatus::NoShow), noShow, QColor("#ef6b70") },
+            { statusText(AppointmentStatus::Cancelled), cancelled, QColor("#7d7d86") } };
+    }
+
+    void animateCountUp(QWidget* root) {
+        static const QRegularExpression pattern(QStringLiteral("^(\\D*?)(\\d+(?:[.,]\\d+)?)(.*)$"));
+        for (QLabel* label : root->findChildren<QLabel*>()) {
+            if (label->objectName() != "statValue" && label->objectName() != "statValueAccent") continue;
+            const QString original = label->text();
+            const QRegularExpressionMatch match = pattern.match(original);
+            if (!match.hasMatch()) continue;
+            const QString number = match.captured(2);
+            const int separator = std::max(static_cast<int>(number.indexOf('.')), static_cast<int>(number.indexOf(',')));
+            const int decimals = separator < 0 ? 0 : static_cast<int>(number.size()) - separator - 1;
+            const double target = QString(number).replace(',', '.').toDouble();
+            if (target <= 0.0) continue;
+            const QString prefix = match.captured(1);
+            const QString suffix = match.captured(3);
+            auto* animation = makeQt<QVariantAnimation>(label);
+            animation->setDuration(1000);
+            animation->setEasingCurve(QEasingCurve::OutCubic);
+            animation->setStartValue(0.0);
+            animation->setEndValue(target);
+            QObject::connect(animation, &QVariantAnimation::valueChanged, label, [label, prefix, suffix, decimals](const QVariant& value) {
+                label->setText(prefix + QString::number(value.toDouble(), 'f', decimals) + suffix);
+            });
+            QObject::connect(animation, &QVariantAnimation::finished, label, [label, original]() { label->setText(original); });
+            label->setText(prefix + QString::number(0.0, 'f', decimals) + suffix);
+            animation->start(QAbstractAnimation::DeleteWhenStopped);
+        }
+    }
+}
+
 StatsPage::StatsPage(AppContext* contextValue, QWidget* parent) : PageBase(contextValue, parent) {
-    auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(28, 20, 20, 20);
-    auto* scroll = makeQt<QScrollArea>();
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    outer->addWidget(scroll);
-    auto* inner = makeQt<QWidget>();
-    scroll->setWidget(inner);
-    content = new QVBoxLayout(inner);
-    content->setContentsMargins(0, 0, 8, 0);
-    content->setSpacing(16);
+    content = makeScrollContent(this);
 }
 
 QString StatsPage::title() const {
@@ -49,6 +440,7 @@ void StatsPage::refresh() {
     if (ctx()->isAdmin()) buildAdmin();
     else buildMaster();
     content->addStretch(1);
+    animateCountUp(this);
 }
 
 void StatsPage::buildMaster() {
@@ -78,6 +470,22 @@ void StatsPage::buildMaster() {
     content->addLayout(third);
 
     const std::shared_ptr<Master> master = ctx()->master();
+    auto* chartsRow = makeQt<QHBoxLayout>();
+    chartsRow->setSpacing(14);
+    QVBoxLayout* donutBox = nullptr;
+    QFrame* donutCard = sectionCard(QString::fromUtf8("Мои записи по статусам"), &donutBox);
+    donutBox->addWidget(makeQt<DonutWidget>(std::vector<DonutSlice>{
+        { QString::fromUtf8("Предстоят"), stats.upcoming, QColor("#46c28e") },
+        { statusText(AppointmentStatus::Arrived), stats.arrived, QColor("#55b2e6") },
+        { statusText(AppointmentStatus::NoShow), stats.noShow, QColor("#ef6b70") },
+        { statusText(AppointmentStatus::Cancelled), stats.cancelled, QColor("#7d7d86") } }, nullptr));
+    chartsRow->addWidget(donutCard);
+    content->addLayout(chartsRow);
+    QVBoxLayout* heatBox = nullptr;
+    QFrame* heatCard = sectionCard(QString::fromUtf8("Моя загрузка по дням недели и часам"), &heatBox);
+    heatBox->addWidget(makeQt<HeatmapWidget>(loadByWeekdayHour(shop(), master.get()), nullptr));
+    content->addWidget(heatCard);
+
     const std::vector<std::shared_ptr<Review>> reviews = shop().getMasterReviews(*master);
     QVBoxLayout* reviewsBox = nullptr;
     QFrame* reviewsCard = sectionCard(QString::fromUtf8("Последние отзывы"), &reviewsBox);
@@ -113,14 +521,24 @@ void StatsPage::buildAdmin() {
         : QString::fromUtf8("средняя оценка ★ %1").arg(stats.averageRating, 0, 'f', 1)));
     content->addLayout(first);
 
-    QVBoxLayout* statusBox = nullptr;
-    QFrame* statusCard = sectionCard(QString::fromUtf8("Записи по статусам"), &statusBox);
-    int top = std::max({ stats.pending, stats.confirmed, stats.arrived, stats.noShow, stats.cancelled, 1 });
-    statusBox->addWidget(makeBarRow(statusText(AppointmentStatus::Pending), stats.pending, top, QString::number(stats.pending)));
-    statusBox->addWidget(makeBarRow(statusText(AppointmentStatus::Confirmed), stats.confirmed, top, QString::number(stats.confirmed)));
-    statusBox->addWidget(makeBarRow(statusText(AppointmentStatus::Arrived), stats.arrived, top, QString::number(stats.arrived)));
-    statusBox->addWidget(makeBarRow(statusText(AppointmentStatus::NoShow), stats.noShow, top, QString::number(stats.noShow)));
-    statusBox->addWidget(makeBarRow(statusText(AppointmentStatus::Cancelled), stats.cancelled, top, QString::number(stats.cancelled)));
+    auto* chartsRow = makeQt<QHBoxLayout>();
+    chartsRow->setSpacing(14);
+    QVBoxLayout* donutBox = nullptr;
+    QFrame* donutCard = sectionCard(QString::fromUtf8("Записи по статусам"), &donutBox);
+    donutBox->addWidget(makeQt<DonutWidget>(statusSlices(stats.pending, stats.confirmed, stats.arrived, stats.noShow,
+        stats.cancelled), nullptr));
+    QVBoxLayout* columnsBox = nullptr;
+    QFrame* columnsCard = sectionCard(QString::fromUtf8("Выручка за 14 дней"), &columnsBox);
+    columnsBox->addWidget(makeQt<ColumnChartWidget>(revenueLastDays(shop(), 14), nullptr));
+    chartsRow->addWidget(donutCard, 5);
+    chartsRow->addWidget(columnsCard, 6);
+    content->addLayout(chartsRow);
+
+    QVBoxLayout* heatBox = nullptr;
+    QFrame* heatCard = sectionCard(QString::fromUtf8("Загрузка барбершопа по дням недели и часам"), &heatBox);
+    heatBox->addWidget(makeLabel(QString::fromUtf8("Чем светлее ячейка, тем больше записей начинается в этот час."), "mutedSmall"));
+    heatBox->addWidget(makeQt<HeatmapWidget>(loadByWeekdayHour(shop(), nullptr), nullptr));
+    content->addWidget(heatCard);
 
     QVBoxLayout* revenueBox = nullptr;
     QFrame* revenueCard = sectionCard(QString::fromUtf8("Выручка по мастерам"), &revenueBox);
@@ -131,11 +549,7 @@ void StatsPage::buildAdmin() {
     }
     if (stats.revenueByMaster.empty()) revenueBox->addWidget(makeLabel(QString::fromUtf8("Платежей пока нет"), "muted"));
 
-    auto* row1 = makeQt<QHBoxLayout>();
-    row1->setSpacing(14);
-    row1->addWidget(statusCard);
-    row1->addWidget(revenueCard);
-    content->addLayout(row1);
+    content->addWidget(revenueCard);
 
     QVBoxLayout* serviceBox = nullptr;
     QFrame* serviceCard = sectionCard(QString::fromUtf8("Визиты по услугам"), &serviceBox);

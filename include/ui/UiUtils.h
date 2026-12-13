@@ -5,6 +5,7 @@
 #include <vector>
 #include <QDate>
 #include <QIcon>
+#include <QMargins>
 #include <QPixmap>
 #include <QString>
 #include <QStringList>
@@ -18,6 +19,7 @@ class QComboBox;
 class QFrame;
 class QLabel;
 class QLayout;
+class QVBoxLayout;
 class QPushButton;
 class QTableWidget;
 class QTableWidgetItem;
@@ -91,6 +93,7 @@ void setBadgeItem(QTableWidget* table, int row, int column, const QString& text,
 QTableWidgetItem* makeItem(const QString& text, bool alignRight = false);
 void fitTableHeight(QTableWidget* table);
 void clearLayout(QLayout* layout);
+QVBoxLayout* makeScrollContent(QWidget* host, const QMargins& outerMargins = QMargins(28, 20, 20, 20), int spacing = 16);
 void repolish(QWidget* widget);
 
 QIcon makeIcon(const QString& name);

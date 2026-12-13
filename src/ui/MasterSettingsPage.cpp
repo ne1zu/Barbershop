@@ -16,17 +16,7 @@
 
 MasterSettingsPage::MasterSettingsPage(AppContext* contextValue, QWidget* parent)
     : PageBase(contextValue, parent), masterCombo(makeQt<QComboBox>()) {
-    auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(28, 20, 20, 20);
-    auto* scroll = makeQt<QScrollArea>();
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    outer->addWidget(scroll);
-    auto* inner = makeQt<QWidget>();
-    scroll->setWidget(inner);
-    auto* root = new QVBoxLayout(inner);
-    root->setContentsMargins(0, 0, 8, 0);
-    root->setSpacing(16);
+    auto* root = makeScrollContent(this);
 
     auto* top = makeQt<QHBoxLayout>();
     top->setSpacing(12);

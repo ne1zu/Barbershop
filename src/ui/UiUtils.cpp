@@ -16,6 +16,7 @@
 #include <QStyledItemDelegate>
 #include <QApplication>
 #include <QProgressBar>
+#include <QScrollArea>
 #include <QPushButton>
 #include <QStyle>
 #include <QTableWidget>
@@ -639,6 +640,21 @@ void clearLayout(QLayout* layout) {
             clearLayout(item->layout());
         }
     }
+}
+
+QVBoxLayout* makeScrollContent(QWidget* host, const QMargins& outerMargins, int spacing) {
+    auto* outer = new QVBoxLayout(host);
+    outer->setContentsMargins(outerMargins);
+    auto* scroll = makeQt<QScrollArea>();
+    scroll->setWidgetResizable(true);
+    scroll->setFrameShape(QFrame::NoFrame);
+    outer->addWidget(scroll);
+    auto* inner = makeQt<QWidget>();
+    scroll->setWidget(inner);
+    auto* content = new QVBoxLayout(inner);
+    content->setContentsMargins(0, 0, 8, 0);
+    content->setSpacing(spacing);
+    return content;
 }
 
 namespace {

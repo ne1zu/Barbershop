@@ -21,21 +21,33 @@
 #include "exceptions/exceptions.h"
 #include "utils.h"
 
+namespace {
+    struct TabShell {
+        QWidget* page;
+        QVBoxLayout* layout;
+        QFrame* card;
+        QGridLayout* form;
+    };
+
+    TabShell makeTabShell() {
+        TabShell shell{};
+        shell.page = makeQt<QWidget>();
+        shell.layout = new QVBoxLayout(shell.page);
+        shell.layout->setContentsMargins(0, 14, 0, 0);
+        shell.layout->setSpacing(14);
+        shell.card = makeCard();
+        shell.form = new QGridLayout(shell.card);
+        shell.form->setContentsMargins(20, 18, 20, 18);
+        shell.form->setHorizontalSpacing(16);
+        shell.form->setVerticalSpacing(8);
+        return shell;
+    }
+}
+
 BookingPanel::BookingPanel(AppContext* contextValue, bool staffModeValue, QWidget* parent)
     : QWidget(parent), context(contextValue), staffMode(staffModeValue), clientRow(makeQt<QWidget>()),
         clientCombo(makeQt<QComboBox>()), tabs(makeQt<QTabWidget>()) {
-    auto* outer = new QVBoxLayout(this);
-    outer->setContentsMargins(0, 0, 0, 0);
-    auto* scroll = makeQt<QScrollArea>();
-    scroll->setWidgetResizable(true);
-    scroll->setFrameShape(QFrame::NoFrame);
-    outer->addWidget(scroll);
-
-    auto* inner = makeQt<QWidget>();
-    scroll->setWidget(inner);
-    auto* root = new QVBoxLayout(inner);
-    root->setContentsMargins(0, 0, 8, 0);
-    root->setSpacing(14);
+    auto* root = makeScrollContent(this, QMargins(0, 0, 0, 0), 14);
 
     bannerLabel = makeLabel(QString::fromUtf8("Онлайн-запись для вашего аккаунта недоступна. Обратитесь к администратору барбершопа."),
         "dangerBanner");
@@ -78,16 +90,11 @@ BookingPanel::BookingPanel(AppContext* contextValue, bool staffModeValue, QWidge
 Barbershop& BookingPanel::shop() const { return context->shop(); }
 
 QWidget* BookingPanel::buildManualTab() {
-    auto* page = makeQt<QWidget>();
-    auto* layout = new QVBoxLayout(page);
-    layout->setContentsMargins(0, 14, 0, 0);
-    layout->setSpacing(14);
-
-    QFrame* card = makeCard();
-    auto* form = new QGridLayout(card);
-    form->setContentsMargins(20, 18, 20, 18);
-    form->setHorizontalSpacing(16);
-    form->setVerticalSpacing(8);
+    const TabShell shell = makeTabShell();
+    QWidget* page = shell.page;
+    auto* layout = shell.layout;
+    QFrame* card = shell.card;
+    auto* form = shell.form;
     masterCombo = makeQt<QComboBox>();
     serviceCombo = makeQt<QComboBox>();
     dateEdit = makeQt<QDateEdit>(QDate::currentDate());
@@ -136,16 +143,11 @@ QWidget* BookingPanel::buildManualTab() {
 }
 
 QWidget* BookingPanel::buildSmartTab() {
-    auto* page = makeQt<QWidget>();
-    auto* layout = new QVBoxLayout(page);
-    layout->setContentsMargins(0, 14, 0, 0);
-    layout->setSpacing(14);
-
-    QFrame* card = makeCard();
-    auto* form = new QGridLayout(card);
-    form->setContentsMargins(20, 18, 20, 18);
-    form->setHorizontalSpacing(16);
-    form->setVerticalSpacing(8);
+    const TabShell shell = makeTabShell();
+    QWidget* page = shell.page;
+    auto* layout = shell.layout;
+    QFrame* card = shell.card;
+    auto* form = shell.form;
     smartService = makeQt<QComboBox>();
     smartMaster = makeQt<QComboBox>();
     daysSpin = makeQt<QSpinBox>();
