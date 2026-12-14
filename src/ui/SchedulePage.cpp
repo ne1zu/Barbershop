@@ -67,6 +67,11 @@ SchedulePage::SchedulePage(AppContext* contextValue, QWidget* parent)
     connect(allMastersButton, &QPushButton::clicked, this, &SchedulePage::onToggleMasters);
     connect(grid, &ScheduleGrid::appointmentSelected, this, &SchedulePage::onSelected);
     connect(grid, &ScheduleGrid::emptySlotActivated, this, &SchedulePage::onEmptySlot);
+    connect(grid, &ScheduleGrid::appointmentDropped, this, &SchedulePage::onAppointmentDropped);
+    grid->setAllowMasterChange(ctx()->isAdmin());
+    grid->setDragPredicate([this](const std::shared_ptr<Appointment>& appointment) {
+        return actions::stateFor(ctx(), appointment).reschedule;
+    });
 
     if (ctx()->isMaster()) grid->setOnlyMaster(ctx()->master()->getId());
     grid->setDay(toDateTime(dateEdit->date()));
@@ -258,6 +263,14 @@ void SchedulePage::onToggleMasters() {
 void SchedulePage::onSelected(int appointmentId) {
     selectedId = appointmentId;
     updateDetails();
+}
+
+void SchedulePage::onAppointmentDropped(int appointmentId, int masterId, int minuteOfDay) {
+    const std::shared_ptr<Appointment> appointment = findAppointmentById(shop(), appointmentId);
+    const std::shared_ptr<Master> master = findMasterById(shop(), masterId);
+    if (!appointment || !master) return;
+    const DateTime start = grid->currentDay().withMinuteOfDay(minuteOfDay);
+    afterAction(actions::move(ctx(), this, appointment, master, start));
 }
 
 void SchedulePage::onEmptySlot(int masterId, int minuteOfDay) {

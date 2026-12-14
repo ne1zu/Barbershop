@@ -1,4 +1,5 @@
 #pragma once
+#include <compare>
 #include <string>
 #include <string_view>
 #include <memory>
@@ -57,8 +58,7 @@ public:
     int calculateDuration(const Service& service) const;
 
     bool operator==(const Master& other) const;
-    bool operator<(const Master& other) const;
-    bool operator>(const Master& other) const;
+    std::partial_ordering operator<=>(const Master& other) const;
 
     std::string getEntityType() const override;
     std::string classify() const override;

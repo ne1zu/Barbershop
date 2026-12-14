@@ -37,11 +37,11 @@ inline bool canPerformService(const Master& master, const Service& service) {
 inline bool containsIgnoringCase(const std::string& text, const std::string& part) {
     std::string lowerText = text;
     std::string lowerPart = part;
-    std::transform(lowerText.begin(), lowerText.end(), lowerText.begin(),
+    std::ranges::transform(lowerText, lowerText.begin(),
         [](unsigned char symbol) { return static_cast<char>(std::tolower(symbol)); });
-    std::transform(lowerPart.begin(), lowerPart.end(), lowerPart.begin(),
+    std::ranges::transform(lowerPart, lowerPart.begin(),
         [](unsigned char symbol) { return static_cast<char>(std::tolower(symbol)); });
-    return lowerText.find(lowerPart) != std::string::npos;
+    return lowerPart.empty() || !std::ranges::search(lowerText, lowerPart).empty();
 }
 
 inline bool matchesClientText(const Client& client, const std::string& part) {

@@ -61,6 +61,7 @@ private slots:
     void onToggleMasters();
     void onSelected(int appointmentId);
     void onEmptySlot(int masterId, int minuteOfDay);
+    void onAppointmentDropped(int appointmentId, int masterId, int minuteOfDay);
     void onConfirm();
     void onArrived();
     void onNoShow();

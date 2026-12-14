@@ -87,8 +87,10 @@ public:
 
     std::shared_ptr<Appointment> book(std::shared_ptr<Client> client, std::shared_ptr<Master> master,
         std::shared_ptr<Service> service, const DateTime& start, std::shared_ptr<Person> actor);
+    void moveAppointment(std::shared_ptr<Appointment> appointment, std::shared_ptr<Master> newMaster,
+        const DateTime& newStart, std::shared_ptr<Person> actor, bool apply = true);
     void reschedule(std::shared_ptr<Appointment> appointment, const DateTime& newStart,
-        std::shared_ptr<Person> actor);
+        std::shared_ptr<Person> actor, bool apply = true);
     void changeStatus(std::shared_ptr<Appointment> appointment, AppointmentStatus newStatus,
         std::shared_ptr<Person> actor);
     std::shared_ptr<Payment> pay(std::shared_ptr<Appointment> appointment, PaymentMethod method,

@@ -1,4 +1,6 @@
 #include "review.h"
+#include <compare>
+#include <format>
 #include "config.h"
 #include "utils.h"
 #include "exceptions/null_object_exception.h"
@@ -29,15 +31,14 @@ Review::Review(int idValue, std::shared_ptr<Appointment> appointmentValue, int r
     if (!appointment) throw NullObjectException("Review", "appointment");
     if (idValue <= 0) throw InvalidDataException("номер отзыва", "должно быть положительным");
     if (rating < MIN_REVIEW_RATING || rating > MAX_REVIEW_RATING) {
-        throw InvalidDataException("оценка", "от " + std::to_string(MIN_REVIEW_RATING) + " до "
-            + std::to_string(MAX_REVIEW_RATING));
+        throw InvalidDataException("оценка", std::format("от {} до {}", MIN_REVIEW_RATING, MAX_REVIEW_RATING));
     }
     if (!isStorableText(comment)) {
         throw InvalidDataException("комментарий", "не должен содержать «|» и переводов строки");
     }
     if (countCharacters(comment) > MAX_REVIEW_CHARS) {
-        throw InvalidDataException("комментарий", "слишком длинный (не более " + std::to_string(MAX_REVIEW_CHARS)
-            + " символов)");
+        throw InvalidDataException("комментарий", std::format("слишком длинный (не более {} символов)",
+            MAX_REVIEW_CHARS));
     }
     if (counter <= idValue) counter = idValue + 1;
 }
@@ -51,7 +52,7 @@ std::string Review::getComment() const { return comment; }
 DateTime Review::getCreatedAt() const { return createdAt; }
 
 bool Review::operator==(const Review& other) const { return id == other.id; }
-bool Review::operator<(const Review& other) const { return createdAt.toMinutes() < other.createdAt.toMinutes(); }
+std::strong_ordering Review::operator<=>(const Review& other) const { return createdAt.toMinutes() <=> other.createdAt.toMinutes(); }
 
 void Review::printInfo(std::ostream& os) const {
     os << "Review #" << id << " | " << createdAt << " | " << appointment->getClient()->getName()

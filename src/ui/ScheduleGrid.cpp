@@ -1,6 +1,9 @@
 #include "ScheduleGrid.h"
 #include <algorithm>
+#include <cmath>
+#include <QApplication>
 #include <QFontMetrics>
+#include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -18,12 +21,13 @@ namespace {
     const int BAR_SIZE = 12;
 
     QColor statusColor(AppointmentStatus status) {
+        using enum AppointmentStatus;
         switch (status) {
-        case AppointmentStatus::Pending: return QColor("#e0b44c");
-        case AppointmentStatus::Confirmed: return QColor("#46c28e");
-        case AppointmentStatus::Arrived: return QColor("#55b2e6");
-        case AppointmentStatus::NoShow: return QColor("#ef6b70");
-        case AppointmentStatus::Cancelled: return QColor("#85858d");
+        case Pending: return QColor("#e0b44c");
+        case Confirmed: return QColor("#46c28e");
+        case Arrived: return QColor("#55b2e6");
+        case NoShow: return QColor("#ef6b70");
+        case Cancelled: return QColor("#85858d");
         }
         return QColor("#85858d");
     }
@@ -32,7 +36,8 @@ namespace {
 ScheduleGrid::ScheduleGrid(Barbershop& shopValue, QWidget* parent)
     : QWidget(parent), shop(shopValue), columnWidthValue(MIN_COLUMN_WIDTH) {
     setMinimumHeight(360);
-    setMouseTracking(false);
+    setMouseTracking(true);
+    setFocusPolicy(Qt::ClickFocus);
     bar = new QScrollBar(Qt::Vertical, this);
     connect(bar, &QScrollBar::valueChanged, this, &ScheduleGrid::onScroll);
     hbar = new QScrollBar(Qt::Horizontal, this);
@@ -118,11 +123,13 @@ void ScheduleGrid::setSelectedAppointmentId(int id) {
 
 void ScheduleGrid::rebuild() {
     masterIds.clear();
+    columnMasters.clear();
     int first = 24 * 60;
     int last = 0;
     for (const auto& master : shop.getMasters()) {
         if (onlyMasterId >= 0 && master->getId() != onlyMasterId) continue;
         masterIds.push_back(master->getId());
+        columnMasters.push_back(master);
         first = std::min(first, master->getWorkStart());
         last = std::max(last, master->getWorkEnd());
     }
@@ -172,16 +179,17 @@ int ScheduleGrid::columnOf(int masterId) const {
     return -1;
 }
 
-ScheduleGrid::Block ScheduleGrid::buildBlock(const Appointment& appointment, int column, bool faded) const {
-    int top = yOf(appointment.getStart().minuteOfDay());
-    int height = std::max(26, appointment.getDuration() * ROW_HEIGHT / GRID_STEP_MINUTES - 3);
+ScheduleGrid::Block ScheduleGrid::buildBlock(const std::shared_ptr<Appointment>& appointment, int column,
+    bool faded) const {
+    int top = yOf(appointment->getStart().minuteOfDay());
+    int height = std::max(26, appointment->getDuration() * ROW_HEIGHT / GRID_STEP_MINUTES - 3);
     int x = columnX(column) + 5;
     int width = columnWidthValue - 10;
     if (faded) {
         x += width / 3;
         width -= width / 3;
     }
-    return { QRect(x, top + 1, width, height), appointment.getId(), faded };
+    return { QRect(x, top + 1, width, height), appointment, faded };
 }
 
 void ScheduleGrid::layoutBlocks() {
@@ -197,7 +205,7 @@ void ScheduleGrid::layoutBlocks() {
             bool faded = !appointment->occupiesTime();
             if (faded != fadedPass || (faded && !showCancelled)) continue;
             int column = columnOf(appointment->getMaster()->getId());
-            if (column >= 0) blocks.push_back(buildBlock(*appointment, column, faded));
+            if (column >= 0) blocks.push_back(buildBlock(appointment, column, faded));
         }
     }
 }
@@ -218,24 +226,170 @@ void ScheduleGrid::wheelEvent(QWheelEvent* event) {
     event->accept();
 }
 
+int ScheduleGrid::blockIndexAt(int x, int contentY) const {
+    for (int i = static_cast<int>(blocks.size()) - 1; i >= 0; --i) {
+        if (blocks[static_cast<std::size_t>(i)].rect.contains(x, contentY)) return i;
+    }
+    return -1;
+}
+
 void ScheduleGrid::mousePressEvent(QMouseEvent* event) {
+    if (event->button() == Qt::RightButton && (drag.pressed || drag.active)) {
+        cancelDrag();
+        return;
+    }
     if (!(event->button() & Qt::LeftButton)) return;
     auto screenX = static_cast<int>(event->position().x());
     int x = screenX + hbar->value();
     auto y = static_cast<int>(event->position().y());
     if (y < HEADER_HEIGHT || screenX < TIME_WIDTH) return;
     int contentY = y - HEADER_HEIGHT + bar->value();
+    const int index = blockIndexAt(x, contentY);
     int found = -1;
-    for (int i = static_cast<int>(blocks.size()) - 1; i >= 0; --i) {
-        if (blocks[i].rect.contains(x, contentY)) {
-            found = blocks[i].appointmentId;
-            break;
+    drag = DragState();
+    if (index >= 0) {
+        const Block& block = blocks[static_cast<std::size_t>(index)];
+        found = block.appointment->getId();
+        if (!block.faded && dragPredicate && dragPredicate(block.appointment)) {
+            drag.pressed = true;
+            drag.appointment = block.appointment;
+            drag.pressPosition = event->position().toPoint();
+            drag.grabOffsetY = contentY - block.rect.top();
+            drag.originColumn = columnAt(block.rect.center().x());
+            drag.originMinute = block.appointment->getStart().minuteOfDay();
         }
     }
     selectedId = found;
     update();
     emit appointmentSelected(found);
 }
+
+void ScheduleGrid::mouseMoveEvent(QMouseEvent* event) {
+    const QPoint position = event->position().toPoint();
+    if (!drag.pressed) {
+        const int x = position.x() + hbar->value();
+        const int contentY = position.y() - HEADER_HEIGHT + bar->value();
+        bool draggable = false;
+        if (position.y() >= HEADER_HEIGHT && position.x() >= TIME_WIDTH) {
+            const int index = blockIndexAt(x, contentY);
+            if (index >= 0) {
+                const Block& block = blocks[static_cast<std::size_t>(index)];
+                draggable = !block.faded && dragPredicate && dragPredicate(block.appointment);
+            }
+        }
+        if (draggable) setCursor(Qt::OpenHandCursor);
+        else unsetCursor();
+        return;
+    }
+    if (!drag.active) {
+        if ((position - drag.pressPosition).manhattanLength() < QApplication::startDragDistance()) return;
+        drag.active = true;
+        setCursor(Qt::ClosedHandCursor);
+    }
+    autoScrollWhileDragging(position);
+    updateDragTarget(position);
+    update();
+}
+
+void ScheduleGrid::mouseReleaseEvent(QMouseEvent* event) {
+    if (event->button() != Qt::LeftButton) return;
+    const bool wasActive = drag.active;
+    const std::shared_ptr<Appointment> appointment = drag.appointment;
+    const bool changed = wasActive && drag.targetColumn >= 0
+        && (drag.targetColumn != drag.originColumn || drag.targetMinute != drag.originMinute);
+    const int column = drag.targetColumn;
+    const int minute = drag.targetMinute;
+    cancelDrag();
+    if (changed && appointment) {
+        emit appointmentDropped(appointment->getId(), masterIds[static_cast<std::size_t>(column)], minute);
+    }
+}
+
+void ScheduleGrid::keyPressEvent(QKeyEvent* event) {
+    if (event->key() == Qt::Key_Escape && (drag.pressed || drag.active)) {
+        cancelDrag();
+        return;
+    }
+    QWidget::keyPressEvent(event);
+}
+
+void ScheduleGrid::cancelDrag() {
+    drag = DragState();
+    unsetCursor();
+    update();
+}
+
+void ScheduleGrid::autoScrollWhileDragging(const QPoint& position) {
+    const int edge = 26;
+    if (position.y() < HEADER_HEIGHT + edge) bar->setValue(bar->value() - 18);
+    else if (position.y() > height() - edge) bar->setValue(bar->value() + 18);
+    if (position.x() < TIME_WIDTH + edge) hbar->setValue(hbar->value() - 18);
+    else if (position.x() > width() - edge) hbar->setValue(hbar->value() + 18);
+}
+
+void ScheduleGrid::updateDragTarget(const QPoint& position) {
+    const int x = position.x() + hbar->value();
+    const int contentY = position.y() - HEADER_HEIGHT + bar->value();
+    int column = drag.originColumn;
+    if (masterChangeAllowed && !masterIds.empty()) {
+        column = std::clamp((x - TIME_WIDTH) / columnWidthValue, 0, static_cast<int>(masterIds.size()) - 1);
+    }
+    const int duration = drag.appointment->getDuration();
+    const int slot = static_cast<int>(std::lround(static_cast<double>(contentY - drag.grabOffsetY) / ROW_HEIGHT));
+    int minute = startMinute + slot * GRID_STEP_MINUTES;
+    minute = std::clamp(minute, startMinute, std::max(startMinute, endMinute - duration));
+    drag.targetColumn = column;
+    drag.targetMinute = minute;
+    drag.valid = isDropAllowed();
+}
+
+bool ScheduleGrid::isDropAllowed() const {
+    if (drag.targetColumn < 0 || !drag.appointment) return false;
+    const std::shared_ptr<Master>& master = columnMasters[static_cast<std::size_t>(drag.targetColumn)];
+    const int duration = drag.appointment->getDuration();
+    const DateTime start = day.withMinuteOfDay(drag.targetMinute);
+    if (start < DateTime::now()) return false;
+    if (!master->canPerform(*drag.appointment->getService()) || !master->worksAt(start, duration)) return false;
+    for (const Block& block : blocks) {
+        const std::shared_ptr<Appointment>& other = block.appointment;
+        if (other.get() == drag.appointment.get() || other->getMaster().get() != master.get()) continue;
+        if (other->occupiesTime() && other->overlapsInterval(start, duration)) return false;
+    }
+    return true;
+}
+
+void ScheduleGrid::paintDragGhost(QPainter& painter) {
+    if (!drag.active || drag.targetColumn < 0) return;
+    Block ghost = buildBlock(drag.appointment, drag.targetColumn, false);
+    ghost.rect.moveTop(yOf(drag.targetMinute) + 1);
+    const QColor tone = drag.valid ? QColor("#e6c9a2") : QColor("#ef6b70");
+    QColor fill = tone;
+    fill.setAlpha(70);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor("#1b1b1f"));
+    painter.drawRoundedRect(ghost.rect.adjusted(1, 1, -1, -1), 9, 9);
+    painter.setBrush(fill);
+    painter.setPen(QPen(tone, 2, Qt::DashLine));
+    painter.drawRoundedRect(ghost.rect.adjusted(1, 1, -1, -1), 9, 9);
+    painter.setPen(QColor("#f4f4f6"));
+    QFont bold = font();
+    bold.setPixelSize(12);
+    bold.setBold(true);
+    painter.setFont(bold);
+    const int end = drag.targetMinute + drag.appointment->getDuration();
+    painter.drawText(ghost.rect.adjusted(12, 6, -8, -4), Qt::AlignLeft | Qt::AlignTop,
+        formatClock(drag.targetMinute) + QString::fromUtf8("–") + formatClock(end));
+    painter.drawText(ghost.rect.adjusted(12, 22, -8, -4), Qt::AlignLeft | Qt::AlignTop,
+        drag.valid ? QString::fromUtf8("Отпустите, чтобы перенести") : QString::fromUtf8("Здесь нельзя"));
+}
+
+void ScheduleGrid::setDragPredicate(const std::function<bool(const std::shared_ptr<Appointment>&)>& predicate) {
+    dragPredicate = predicate;
+}
+
+void ScheduleGrid::setAllowMasterChange(bool allowed) { masterChangeAllowed = allowed; }
+
+DateTime ScheduleGrid::currentDay() const { return day; }
 
 void ScheduleGrid::mouseDoubleClickEvent(QMouseEvent* event) {
     if (!(event->button() & Qt::LeftButton)) return;
@@ -244,9 +398,7 @@ void ScheduleGrid::mouseDoubleClickEvent(QMouseEvent* event) {
     auto y = static_cast<int>(event->position().y());
     if (y < HEADER_HEIGHT || screenX < TIME_WIDTH) return;
     int contentY = y - HEADER_HEIGHT + bar->value();
-    for (const Block& block : blocks) {
-        if (block.rect.contains(x, contentY)) return;
-    }
+    if (blockIndexAt(x, contentY) >= 0) return;
     int column = columnAt(x);
     if (column < 0) return;
     int minute = startMinute + contentY / ROW_HEIGHT * GRID_STEP_MINUTES;
@@ -272,9 +424,8 @@ void ScheduleGrid::paintHeader(QPainter& painter) {
     painter.save();
     painter.setClipRect(QRect(TIME_WIDTH, 0, std::max(0, right - TIME_WIDTH), HEADER_HEIGHT));
     painter.translate(-hbar->value(), 0);
-    for (std::size_t i = 0; i < masterIds.size(); ++i) {
-        std::shared_ptr<Master> master = findMasterById(shop, masterIds[i]);
-        if (!master) continue;
+    for (std::size_t i = 0; i < columnMasters.size(); ++i) {
+        const std::shared_ptr<Master>& master = columnMasters[i];
         int x = columnX(static_cast<int>(i));
         painter.setPen(QColor("#2c2c32"));
         painter.drawLine(x, 0, x, HEADER_HEIGHT);
@@ -334,8 +485,7 @@ void ScheduleGrid::paintBody(QPainter& painter) {
     int bodyHeight = contentHeight();
 
     for (int i = 0; i < columns; ++i) {
-        std::shared_ptr<Master> master = findMasterById(shop, masterIds[i]);
-        if (!master) continue;
+        const std::shared_ptr<Master>& master = columnMasters[static_cast<std::size_t>(i)];
         int x = columnX(i);
         QRect column(x, 0, columnWidthValue, bodyHeight);
         QBrush hatch(QColor("#1b1b1f"), Qt::BDiagPattern);
@@ -374,8 +524,12 @@ void ScheduleGrid::paintBody(QPainter& painter) {
     }
 
     for (const Block& block : blocks) {
+        const bool beingDragged = drag.active && block.appointment.get() == drag.appointment.get();
+        if (beingDragged) painter.setOpacity(0.35);
         paintBlock(painter, block);
+        if (beingDragged) painter.setOpacity(1.0);
     }
+    paintDragGhost(painter);
 
     DateTime now = DateTime::now();
     if (day.dayNumber() == now.dayNumber() && now.minuteOfDay() >= startMinute && now.minuteOfDay() <= endMinute) {
@@ -411,8 +565,7 @@ void ScheduleGrid::paintBody(QPainter& painter) {
 }
 
 void ScheduleGrid::paintBlock(QPainter& painter, const Block& block) const {
-    std::shared_ptr<Appointment> appointment = findAppointmentById(shop, block.appointmentId);
-    if (!appointment) return;
+    const std::shared_ptr<Appointment>& appointment = block.appointment;
 
     QColor base = statusColor(appointment->getStatus());
     QColor fill = base;

@@ -1,4 +1,5 @@
 #pragma once
+#include <compare>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -30,7 +31,7 @@ public:
     DateTime getCreatedAt() const;
 
     bool operator==(const Review& other) const;
-    bool operator<(const Review& other) const;
+    std::strong_ordering operator<=>(const Review& other) const;
 
     void printInfo(std::ostream& os) const;
 

@@ -3,6 +3,7 @@
 #include "utils.h"
 #include "predicates.h"
 #include "exceptions/exceptions.h"
+#include <format>
 #include <algorithm>
 #include <cmath>
 
@@ -25,6 +26,28 @@ namespace {
         if (!actor) throw NullObjectException("Barbershop", "actor");
     }
 
+    void requireMovable(const Appointment& appointment) {
+        if (appointment.isPaid()) {
+            throw InvalidOperationException("перенос", "оплаченную запись перенести нельзя");
+        }
+        if (!appointment.isActive()) {
+            throw InvalidOperationException("перенос", std::format("запись в статусе «{}» уже нельзя перенести",
+                statusTitle(appointment.getStatus())));
+        }
+        if (appointment.getClient()->isBanned()) {
+            throw ClientBannedException(appointment.getClient()->getName());
+        }
+    }
+
+    void requireValidNewStart(const DateTime& newStart) {
+        if (newStart < DateTime::now()) {
+            throw InvalidDataException("дата и время", "нельзя записать на прошедшее время");
+        }
+        if (newStart.getMinute() % GRID_STEP_MINUTES != 0) {
+            throw InvalidDataException("время", std::format("кратно {} минутам", GRID_STEP_MINUTES));
+        }
+    }
+
     void requireStaff(const std::shared_ptr<Person>& actor, const std::string& action) {
         requireActor(actor);
         if (!isStaff(actor)) throw AccessDeniedException(action);
@@ -44,8 +67,8 @@ namespace {
         if (isStaff(actor)) return;
         long long minutesLeft = appointment.getStart().toMinutes() - DateTime::now().toMinutes();
         if (minutesLeft < CANCEL_LIMIT_HOURS * 60) {
-            throw InvalidOperationException(operation, "клиент может сделать это не позже чем за "
-                + std::to_string(CANCEL_LIMIT_HOURS) + " ч до начала, позвоните в барбершоп");
+            throw InvalidOperationException(operation,
+                std::format("клиент может сделать это не позже чем за {} ч до начала, позвоните в барбершоп", CANCEL_LIMIT_HOURS));
         }
     }
 }
@@ -85,7 +108,7 @@ std::vector<std::shared_ptr<Review>> Barbershop::getMasterReviews(const Master& 
     for (const auto& review : reviews) {
         if (*review->getMaster() == master) result.push_back(review);
     }
-    std::stable_sort(result.begin(), result.end(),
+    std::ranges::stable_sort(result,
         [](const std::shared_ptr<Review>& first, const std::shared_ptr<Review>& second) {
             return *second < *first;
         });
@@ -139,8 +162,10 @@ bool Barbershop::isLoginTaken(std::string_view login) const {
     for (const auto& master : masters) {
         if (master->getLogin() == login) return true;
     }
-    for (const auto& administrator : administrators) {
-        if (administrator->getLogin() == login) return true;
+    if (std::ranges::any_of(administrators, [&login](const auto& administrator) {
+        return administrator->getLogin() == login;
+    })) {
+        return true;
     }
     return false;
 }
@@ -149,7 +174,7 @@ void Barbershop::restoreAppointment(std::shared_ptr<Appointment> appointment) {
     if (!appointment) throw NullObjectException("Barbershop::restoreAppointment", "appointment");
     if (!clients.contains(*appointment->getClient()) || !masters.contains(*appointment->getMaster())
         || !services.contains(*appointment->getService())) {
-        throw LinkViolationException("записи №" + std::to_string(appointment->getId()),
+        throw LinkViolationException(std::format("записи №{}", appointment->getId()),
             "клиент, мастер и услуга должны быть зарегистрированы в барбершопе");
     }
     if (appointments.contains(*appointment)) {
@@ -175,15 +200,15 @@ void Barbershop::restoreAppointment(std::shared_ptr<Appointment> appointment) {
 void Barbershop::restorePayment(std::shared_ptr<Payment> payment) {
     if (!payment) throw NullObjectException("Barbershop::restorePayment", "payment");
     if (!appointments.contains(*payment->getAppointment())) {
-        throw LinkViolationException("платежа №" + std::to_string(payment->getId()),
+        throw LinkViolationException(std::format("платежа №{}", payment->getId()),
             "запись не зарегистрирована в барбершопе");
     }
     if (payments.contains(*payment)) {
         throw DuplicateObjectException("Платёж №", std::to_string(payment->getId()));
     }
     if (!payment->getAppointment()->isPaid()) {
-        throw InvalidOperationException("восстановление платежа", "запись №"
-            + std::to_string(payment->getAppointment()->getId()) + " не отмечена как оплаченная");
+        throw InvalidOperationException("восстановление платежа",
+            std::format("запись №{} не отмечена как оплаченная", payment->getAppointment()->getId()));
     }
     for (const auto& other : payments) {
         if (other->getAppointment() == payment->getAppointment()) {
@@ -197,15 +222,15 @@ void Barbershop::restoreReview(std::shared_ptr<Review> review) {
     if (!review) throw NullObjectException("Barbershop::restoreReview", "review");
     std::shared_ptr<Appointment> appointment = review->getAppointment();
     if (!appointments.contains(*appointment)) {
-        throw LinkViolationException("отзыва №" + std::to_string(review->getId()),
+        throw LinkViolationException(std::format("отзыва №{}", review->getId()),
             "запись не зарегистрирована в барбершопе");
     }
     if (reviews.contains(*review)) {
         throw DuplicateObjectException("Отзыв №", std::to_string(review->getId()));
     }
     if (!appointment->isPaid() || appointment->getStatus() != AppointmentStatus::Arrived) {
-        throw InvalidOperationException("восстановление отзыва", "визит №" + std::to_string(appointment->getId())
-            + " не оплачен или не завершён");
+        throw InvalidOperationException("восстановление отзыва", std::format("визит №{} не оплачен или не завершён",
+            appointment->getId()));
     }
     if (appointment->isReviewed()) {
         throw DuplicateObjectException("Отзыв на визит №", std::to_string(appointment->getId()));
@@ -290,8 +315,8 @@ Barbershop& Barbershop::operator-=(std::shared_ptr<Client> client) {
     int index = clients.indexOf(*client);
     if (index < 0) throw ObjectNotFoundException("Клиент", client->getPhone());
     if (int used = countIf(appointments, isOfClient, *client); used > 0) {
-        throw LinkViolationException("клиента «" + client->getName() + "»",
-            std::to_string(used) + " записей в истории связаны с этим клиентом");
+        throw LinkViolationException(std::format("клиента «{}»", client->getName()),
+            std::format("{} записей в истории связаны с этим клиентом", used));
     }
     clients.removeAt(index);
     log("REMOVE", "Client '" + client->getName() + "'");
@@ -303,8 +328,8 @@ Barbershop& Barbershop::operator-=(std::shared_ptr<Master> master) {
     int index = masters.indexOf(*master);
     if (index < 0) throw ObjectNotFoundException("Мастер", master->getLogin());
     if (int used = countIf(appointments, isOfMaster, *master); used > 0) {
-        throw LinkViolationException("мастера «" + master->getName() + "»",
-            std::to_string(used) + " записей в истории связаны с этим мастером");
+        throw LinkViolationException(std::format("мастера «{}»", master->getName()),
+            std::format("{} записей в истории связаны с этим мастером", used));
     }
     masters.removeAt(index);
     log("REMOVE", "Master '" + master->getName() + "'");
@@ -328,8 +353,8 @@ Barbershop& Barbershop::operator-=(std::shared_ptr<Service> service) {
     int index = services.indexOf(*service);
     if (index < 0) throw ObjectNotFoundException("Услуга", service->getName());
     if (int used = countIf(appointments, isOfService, *service); used > 0) {
-        throw LinkViolationException("услуги «" + service->getName() + "»",
-            std::to_string(used) + " записей в истории используют эту услугу");
+        throw LinkViolationException(std::format("услуги «{}»", service->getName()),
+            std::format("{} записей в истории используют эту услугу", used));
     }
     for (const auto& master : masters) master->removeOffer(service->getId());
     services.removeAt(index);
@@ -342,11 +367,10 @@ Barbershop& Barbershop::operator-=(std::shared_ptr<Appointment> appointment) {
     int index = appointments.indexOf(*appointment);
     if (index < 0) throw ObjectNotFoundException("Запись №", std::to_string(appointment->getId()));
     if (appointment->isPaid()) {
-        throw LinkViolationException("записи №" + std::to_string(appointment->getId()),
-            "к ней привязан платёж");
+        throw LinkViolationException(std::format("записи №{}", appointment->getId()), "к ней привязан платёж");
     }
     appointments.removeAt(index);
-    log("DELETE", "Appointment #" + std::to_string(appointment->getId()));
+    log("DELETE", std::format("Appointment #{}", appointment->getId()));
     return *this;
 }
 
@@ -429,17 +453,45 @@ std::shared_ptr<Appointment> Barbershop::book(std::shared_ptr<Client> client, st
         throw InvalidDataException("дата и время", "нельзя записать на прошедшее время");
     }
     if (start.getMinute() % GRID_STEP_MINUTES != 0) {
-        throw InvalidDataException("время", "кратно " + std::to_string(GRID_STEP_MINUTES) + " минутам");
+        throw InvalidDataException("время", std::format("кратно {} минутам", GRID_STEP_MINUTES));
     }
     auto appointment = std::make_shared<Appointment>(client, master, service, start);
     *this += appointment;
-    log("BOOK", "Appointment #" + std::to_string(appointment->getId()) + " " + appointment->getTimeRange()
-        + ", client '" + client->getName() + "', master '" + master->getName() + "', by " + actor->getName());
+    log("BOOK", std::format("Appointment #{} {}, client '{}', master '{}', by {}", appointment->getId(),
+        appointment->getTimeRange(), client->getName(), master->getName(), actor->getName()));
     return appointment;
 }
 
+void Barbershop::moveAppointment(std::shared_ptr<Appointment> appointment, std::shared_ptr<Master> newMaster,
+    const DateTime& newStart, std::shared_ptr<Person> actor, bool apply) {
+    requireActor(actor);
+    if (!appointment) throw NullObjectException("Barbershop::moveAppointment", "appointment");
+    if (!newMaster) throw NullObjectException("Barbershop::moveAppointment", "master");
+    if (newMaster.get() == appointment->getMaster().get()) {
+        reschedule(appointment, newStart, actor, apply);
+        return;
+    }
+    if (!isAdministrator(actor)) throw AccessDeniedException("передавать запись другому мастеру");
+    if (!masters.contains(*newMaster)) throw ObjectNotFoundException("Мастер", newMaster->getName());
+    requireMovable(*appointment);
+    std::shared_ptr<Service> service = appointment->getService();
+    if (!newMaster->canPerform(*service)) throw ServiceNotOfferedException(newMaster->getName(), service->getName());
+    requireValidNewStart(newStart);
+    const int newDuration = newMaster->calculateDuration(*service);
+    const double newPrice = newMaster->calculatePrice(*service);
+    checkAvailability(*newMaster, *appointment->getClient(), newStart, newDuration, appointment.get());
+    if (!apply) return;
+    const std::string oldMaster = appointment->getMaster()->getName();
+    const DateTime oldStart = appointment->getStart();
+    appointment->setMaster(newMaster);
+    appointment->setPriceAndDuration(newPrice, newDuration);
+    appointment->setStart(newStart);
+    log("MOVE", std::format("Appointment #{} from {} {} to {} {} by {}", appointment->getId(), oldMaster,
+        oldStart.toString(), newMaster->getName(), newStart.toString(), actor->getName()));
+}
+
 void Barbershop::reschedule(std::shared_ptr<Appointment> appointment, const DateTime& newStart, // NOSONAR: changes shared objects, const would be misleading
-    std::shared_ptr<Person> actor) {
+    std::shared_ptr<Person> actor, bool apply) {
     requireActor(actor);
     if (!appointment) throw NullObjectException("Barbershop::reschedule", "appointment");
     if (!isStaff(actor) && !isOwnerOf(actor, *appointment)) {
@@ -449,32 +501,19 @@ void Barbershop::reschedule(std::shared_ptr<Appointment> appointment, const Date
         && actor.get() != appointment->getMaster().get()) {
         throw AccessDeniedException("переносить запись другого мастера");
     }
-    if (appointment->isPaid()) {
-        throw InvalidOperationException("перенос", "оплаченную запись перенести нельзя");
-    }
-    if (!appointment->isActive()) {
-        throw InvalidOperationException("перенос", "запись в статусе «" + statusTitle(appointment->getStatus())
-            + "» уже нельзя перенести");
-    }
-    if (appointment->getClient()->isBanned()) {
-        throw ClientBannedException(appointment->getClient()->getName());
-    }
+    requireMovable(*appointment);
     if (!appointment->getMaster()->canPerform(*appointment->getService())) {
         throw ServiceNotOfferedException(appointment->getMaster()->getName(), appointment->getService()->getName());
     }
     checkClientTimeLimit(actor, *appointment, "перенос");
-    if (newStart < DateTime::now()) {
-        throw InvalidDataException("дата и время", "нельзя записать на прошедшее время");
-    }
-    if (newStart.getMinute() % GRID_STEP_MINUTES != 0) {
-        throw InvalidDataException("время", "кратно " + std::to_string(GRID_STEP_MINUTES) + " минутам");
-    }
+    requireValidNewStart(newStart);
     checkAvailability(*appointment->getMaster(), *appointment->getClient(), newStart,
         appointment->getDuration(), appointment.get());
+    if (!apply) return;
     DateTime oldStart = appointment->getStart();
     appointment->setStart(newStart);
-    log("RESCHEDULE", "Appointment #" + std::to_string(appointment->getId()) + " from " + oldStart.toString()
-        + " to " + newStart.toString() + " by " + actor->getName());
+    log("RESCHEDULE", std::format("Appointment #{} from {} to {} by {}", appointment->getId(), oldStart.toString(),
+        newStart.toString(), actor->getName()));
 }
 
 void Barbershop::changeStatus(std::shared_ptr<Appointment> appointment, AppointmentStatus newStatus, // NOSONAR: changes shared objects, const would be misleading
@@ -501,8 +540,8 @@ void Barbershop::changeStatus(std::shared_ptr<Appointment> appointment, Appointm
     }
     else if (newStatus == AppointmentStatus::Arrived) {
         if (appointment->getStart().toMinutes() - now.toMinutes() > ARRIVAL_EARLY_MINUTES) {
-            throw InvalidOperationException("отметка «Пришёл»", "это можно сделать не раньше чем за "
-                + std::to_string(ARRIVAL_EARLY_MINUTES) + " минут до начала");
+            throw InvalidOperationException("отметка «Пришёл»",
+                std::format("это можно сделать не раньше чем за {} минут до начала", ARRIVAL_EARLY_MINUTES));
         }
     }
     else if (newStatus == AppointmentStatus::NoShow) {
@@ -513,8 +552,8 @@ void Barbershop::changeStatus(std::shared_ptr<Appointment> appointment, Appointm
     }
     std::string oldStatus = statusToString(appointment->getStatus());
     appointment->setStatus(newStatus);
-    log("STATUS", "Appointment #" + std::to_string(appointment->getId()) + ": " + oldStatus + " -> "
-        + statusToString(newStatus) + " by " + actor->getName());
+    log("STATUS", std::format("Appointment #{}: {} -> {} by {}", appointment->getId(), oldStatus,
+        statusToString(newStatus), actor->getName()));
 }
 
 std::shared_ptr<Payment> Barbershop::pay(std::shared_ptr<Appointment> appointment, PaymentMethod method,
@@ -537,8 +576,8 @@ std::shared_ptr<Payment> Barbershop::pay(std::shared_ptr<Appointment> appointmen
     payments.add(payment);
     appointment->markPaid();
     client->registerVisit(amount);
-    log("PAY", "Payment #" + std::to_string(payment->getId()) + " for appointment #"
-        + std::to_string(appointment->getId()) + ", " + formatMoney(amount) + " (" + paymentMethodToString(method) + ")");
+    log("PAY", std::format("Payment #{} for appointment #{}, {} ({})", payment->getId(), appointment->getId(),
+        formatMoney(amount), paymentMethodToString(method)));
     return payment;
 }
 
@@ -560,9 +599,8 @@ std::shared_ptr<Review> Barbershop::addReview(std::shared_ptr<Appointment> appoi
     reviews.add(review);
     appointment->markReviewed(true);
     updateRating(appointment->getMaster());
-    log("REVIEW", "Review #" + std::to_string(review->getId()) + " " + std::to_string(rating) + "/"
-        + std::to_string(MAX_REVIEW_RATING) + " for " + appointment->getMaster()->getName() + " by "
-        + actor->getName());
+    log("REVIEW", std::format("Review #{} {}/{} for {} by {}", review->getId(), rating, MAX_REVIEW_RATING,
+        appointment->getMaster()->getName(), actor->getName()));
     return review;
 }
 
@@ -576,7 +614,7 @@ void Barbershop::removeReview(std::shared_ptr<Review> review, std::shared_ptr<Pe
     reviews.removeAt(index);
     appointment->markReviewed(false);
     updateRating(appointment->getMaster());
-    log("DELETE", "Review #" + std::to_string(review->getId()) + " by " + actor->getName());
+    log("DELETE", std::format("Review #{} by {}", review->getId(), actor->getName()));
 }
 
 void Barbershop::banClient(std::shared_ptr<Client> client, std::string_view reason, std::shared_ptr<Person> actor) { // NOSONAR: changes shared objects, const would be misleading
@@ -612,19 +650,19 @@ void Barbershop::changeSchedule(std::shared_ptr<Master> master, int startMinute,
     trial.setDayOff(dayOff);
 
     DateTime now = DateTime::now();
-    if (auto outside = static_cast<int>(std::count_if(appointments.begin(), appointments.end(),
+    if (auto outside = static_cast<int>(std::ranges::count_if(appointments,
         [&](const std::shared_ptr<Appointment>& item) {
             return item->isActive() && *item->getMaster() == *master
                 && item->getStart().toMinutes() + item->getDuration() > now.toMinutes()
                 && !trial.worksAt(item->getStart(), item->getDuration());
         })); outside > 0) {
-        throw LinkViolationException("мастера «" + master->getName() + "»", std::to_string(outside)
-            + " текущих и будущих записей выходят за новый график, сначала перенесите или отмените их");
+        throw LinkViolationException(std::format("мастера «{}»", master->getName()),
+            std::format("{} текущих и будущих записей выходят за новый график, сначала перенесите или отмените их", outside));
     }
     master->setWorkHours(startMinute, endMinute);
     master->setDayOff(dayOff);
-    log("SCHEDULE", "Master '" + master->getName() + "' now works " + formatMinutes(startMinute) + "-"
-        + formatMinutes(endMinute) + ", day off " + std::to_string(dayOff));
+    log("SCHEDULE", std::format("Master '{}' now works {}-{}, day off {}", master->getName(),
+        formatMinutes(startMinute), formatMinutes(endMinute), dayOff));
 }
 
 void Barbershop::setOffer(std::shared_ptr<Master> master, std::shared_ptr<Service> service, double customPrice, // NOSONAR: changes shared objects, const would be misleading
@@ -651,8 +689,8 @@ void Barbershop::removeOffer(std::shared_ptr<Master> master, std::shared_ptr<Ser
         }
     }
     if (upcoming > 0) {
-        throw LinkViolationException("услуги «" + service->getName() + "» мастера «" + master->getName() + "»",
-            std::to_string(upcoming) + " будущих записей используют эту услугу, сначала перенесите или отмените их");
+        throw LinkViolationException(std::format("услуги «{}» мастера «{}»", service->getName(), master->getName()),
+            std::format("{} будущих записей используют эту услугу, сначала перенесите или отмените их", upcoming));
     }
     if (!master->removeOffer(service->getId())) {
         throw ObjectNotFoundException("Услуга мастера", service->getName());

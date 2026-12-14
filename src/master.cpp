@@ -1,4 +1,6 @@
 #include "master.h"
+#include <compare>
+#include <format>
 #include "config.h"
 #include "utils.h"
 #include "console_input.h"
@@ -23,7 +25,7 @@ Master::Master(int idValue, std::string_view nameValue, std::string_view phoneVa
     : Person(idValue, "", ""), experience(0), rating(0.0), workStart(DEFAULT_WORK_START),
     workEnd(DEFAULT_WORK_END), dayOff(DEFAULT_DAY_OFF) {
     if (idValue <= 0) throw InvalidDataException("номер мастера", "должно быть положительным");
-    if (hash.size() != PASSWORD_HASH_LENGTH) throw InvalidDataException("хеш пароля", "повреждён");
+    if (!isValidPasswordHash(hash)) throw InvalidDataException("хеш пароля", "повреждён");
     setName(nameValue);
     setPhone(phoneValue);
     setLogin(loginValue);
@@ -57,7 +59,7 @@ void Master::setPassword(std::string_view password) {
 
 void Master::setExperience(int experienceValue) {
     if (experienceValue < 0) {
-        throw InvalidDataException("стаж", "не может быть отрицательным, указано " + std::to_string(experienceValue));
+        throw InvalidDataException("стаж", std::format("не может быть отрицательным, указано {}", experienceValue));
     }
     experience = experienceValue;
 }
@@ -74,7 +76,7 @@ void Master::setWorkHours(int startMinute, int endMinute) {
         throw InvalidDataException("рабочие часы", "начало должно быть раньше конца в пределах суток");
     }
     if (startMinute % GRID_STEP_MINUTES != 0 || endMinute % GRID_STEP_MINUTES != 0) {
-        throw InvalidDataException("рабочие часы", "кратны " + std::to_string(GRID_STEP_MINUTES) + " минутам");
+        throw InvalidDataException("рабочие часы", std::format("кратны {} минутам", GRID_STEP_MINUTES));
     }
     workStart = startMinute;
     workEnd = endMinute;
@@ -88,7 +90,7 @@ void Master::setDayOff(int dayValue) {
 }
 
 bool Master::checkPassword(std::string_view password) const {
-    return passwordHash == hashPassword(password);
+    return verifyPassword(password, passwordHash);
 }
 
 bool Master::worksAt(const DateTime& start, int duration) const {
@@ -141,8 +143,7 @@ int Master::calculateDuration(const Service& service) const {
 }
 
 bool Master::operator==(const Master& other) const { return login == other.login; }
-bool Master::operator<(const Master& other) const { return rating < other.rating; }
-bool Master::operator>(const Master& other) const { return rating > other.rating; }
+std::partial_ordering Master::operator<=>(const Master& other) const { return rating <=> other.rating; }
 
 std::string Master::getEntityType() const { return "Master"; }
 

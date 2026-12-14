@@ -1,4 +1,5 @@
 #pragma once
+#include <compare>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -50,8 +51,7 @@ public:
     void registerCancel();
 
     bool operator==(const Client& other) const;
-    bool operator<(const Client& other) const;
-    bool operator>(const Client& other) const;
+    std::strong_ordering operator<=>(const Client& other) const;
 
     std::string getEntityType() const override;
     std::string classify() const override;

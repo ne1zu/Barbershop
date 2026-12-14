@@ -1,4 +1,6 @@
 #pragma once
+#include <functional>
+#include <memory>
 #include <vector>
 #include <QRect>
 #include <QWidget>
@@ -14,7 +16,7 @@ class ScheduleGrid : public QWidget { // NOSONAR: cohesive domain/UI class, spli
 private:
     struct Block {
         QRect rect;
-        int appointmentId;
+        std::shared_ptr<Appointment> appointment;
         bool faded;
     };
 
@@ -27,10 +29,28 @@ private:
     int endMinute = 20 * 60;
     int columnWidthValue;
     std::vector<int> masterIds;
+    std::vector<std::shared_ptr<Master>> columnMasters;
     std::vector<Block> blocks;
     QScrollBar* bar;
     QScrollBar* hbar;
     QTimer* timer;
+
+    struct DragState {
+        bool pressed = false;
+        bool active = false;
+        std::shared_ptr<Appointment> appointment;
+        QPoint pressPosition;
+        int grabOffsetY = 0;
+        int originColumn = -1;
+        int originMinute = 0;
+        int targetColumn = -1;
+        int targetMinute = 0;
+        bool valid = false;
+    };
+
+    DragState drag;
+    std::function<bool(const std::shared_ptr<Appointment>&)> dragPredicate;
+    bool masterChangeAllowed = false;
 
     int contentHeight() const;
     int contentWidth() const;
@@ -43,12 +63,18 @@ private:
     void rebuild();
     void layoutBlocks();
     int columnOf(int masterId) const;
-    Block buildBlock(const Appointment& appointment, int column, bool faded) const;
+    Block buildBlock(const std::shared_ptr<Appointment>& appointment, int column, bool faded) const;
     void updateScrollRange();
     void scrollToDefault();
     void paintHeader(QPainter& painter);
     void paintBody(QPainter& painter);
     void paintBlock(QPainter& painter, const Block& block) const;
+    void paintDragGhost(QPainter& painter);
+    int blockIndexAt(int x, int contentY) const;
+    void updateDragTarget(const QPoint& position);
+    bool isDropAllowed() const;
+    void autoScrollWhileDragging(const QPoint& position);
+    void cancelDrag();
 
 private slots:
     void onScroll();
@@ -59,6 +85,9 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseDoubleClickEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
 
 public:
@@ -70,8 +99,12 @@ public:
     void setOnlyMaster(int masterId);
     int selectedAppointmentId() const;
     void setSelectedAppointmentId(int id);
+    void setDragPredicate(const std::function<bool(const std::shared_ptr<Appointment>&)>& predicate);
+    void setAllowMasterChange(bool allowed);
+    DateTime currentDay() const;
 
 signals:
     void appointmentSelected(int appointmentId);
     void emptySlotActivated(int masterId, int minuteOfDay);
+    void appointmentDropped(int appointmentId, int masterId, int minuteOfDay);
 };

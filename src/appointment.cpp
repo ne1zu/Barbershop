@@ -1,4 +1,5 @@
 #include "appointment.h"
+#include <compare>
 #include <array>
 #include "utils.h"
 #include "exceptions/null_object_exception.h"
@@ -7,8 +8,9 @@
 int Appointment::counter = 1;
 
 bool parseStatus(std::string_view text, AppointmentStatus& status) {
-    constexpr std::array<AppointmentStatus, 5> all = { AppointmentStatus::Pending, AppointmentStatus::Confirmed,
-        AppointmentStatus::Arrived, AppointmentStatus::NoShow, AppointmentStatus::Cancelled };
+    using enum AppointmentStatus;
+    constexpr std::array<AppointmentStatus, 5> all = { Pending, Confirmed,
+        Arrived, NoShow, Cancelled };
     for (AppointmentStatus candidate : all) {
         if (statusToString(candidate) == text) {
             status = candidate;
@@ -19,23 +21,25 @@ bool parseStatus(std::string_view text, AppointmentStatus& status) {
 }
 
 std::string statusTitle(AppointmentStatus status) {
+    using enum AppointmentStatus;
     switch (status) {
-    case AppointmentStatus::Pending: return "Ожидает";
-    case AppointmentStatus::Confirmed: return "Подтверждена";
-    case AppointmentStatus::Arrived: return "Пришёл";
-    case AppointmentStatus::NoShow: return "Неявка";
-    case AppointmentStatus::Cancelled: return "Отменена";
+    case Pending: return "Ожидает";
+    case Confirmed: return "Подтверждена";
+    case Arrived: return "Пришёл";
+    case NoShow: return "Неявка";
+    case Cancelled: return "Отменена";
     }
     return "";
 }
 
 std::string statusToString(AppointmentStatus status) {
+    using enum AppointmentStatus;
     switch (status) {
-    case AppointmentStatus::Pending: return "Pending";
-    case AppointmentStatus::Confirmed: return "Confirmed";
-    case AppointmentStatus::Arrived: return "Arrived";
-    case AppointmentStatus::NoShow: return "NoShow";
-    case AppointmentStatus::Cancelled: return "Cancelled";
+    case Pending: return "Pending";
+    case Confirmed: return "Confirmed";
+    case Arrived: return "Arrived";
+    case NoShow: return "NoShow";
+    case Cancelled: return "Cancelled";
     }
     return "Unknown";
 }
@@ -74,6 +78,11 @@ Appointment::Appointment(int idValue, std::shared_ptr<Client> clientValue, std::
 
 void Appointment::setStatus(AppointmentStatus statusValue) { status = statusValue; }
 void Appointment::setStart(const DateTime& startValue) { start = startValue; }
+void Appointment::setMaster(std::shared_ptr<Master> masterValue) { master = masterValue; }
+void Appointment::setPriceAndDuration(double priceValue, int durationValue) {
+    price = priceValue;
+    duration = durationValue;
+}
 void Appointment::markPaid() { paid = true; }
 void Appointment::markReviewed(bool value) { reviewed = value; }
 void Appointment::assignId() {
@@ -111,11 +120,12 @@ bool Appointment::isPaid() const { return paid; }
 bool Appointment::isReviewed() const { return reviewed; }
 
 bool Appointment::canTransitionTo(AppointmentStatus newStatus) const {
+    using enum AppointmentStatus;
     if (!isActive()) return false;
-    if (status == AppointmentStatus::Pending) {
-        return newStatus != AppointmentStatus::Pending;
+    if (status == Pending) {
+        return newStatus != Pending;
     }
-    return newStatus != AppointmentStatus::Pending && newStatus != AppointmentStatus::Confirmed;
+    return newStatus != Pending && newStatus != Confirmed;
 }
 
 bool Appointment::overlapsInterval(const DateTime& otherStart, int otherDuration) const {
@@ -124,8 +134,7 @@ bool Appointment::overlapsInterval(const DateTime& otherStart, int otherDuration
 }
 
 bool Appointment::operator==(const Appointment& other) const { return id == other.id; }
-bool Appointment::operator<(const Appointment& other) const { return start < other.start; }
-bool Appointment::operator>(const Appointment& other) const { return start > other.start; }
+std::strong_ordering Appointment::operator<=>(const Appointment& other) const { return start <=> other.start; }
 
 std::string Appointment::getEntityType() const { return "Appointment"; }
 

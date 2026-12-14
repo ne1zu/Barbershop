@@ -1,4 +1,6 @@
 #include "client.h"
+#include <compare>
+#include <format>
 #include "config.h"
 #include "utils.h"
 #include "console_input.h"
@@ -8,7 +10,7 @@ int Client::counter = 1;
 
 Client::Client()
     : Person(0, "", ""), banned(false), visitsCount(0), noShowCount(0), cancelCount(0), totalSpent(0.0),
-    passwordHash(hashPassword(DEFAULT_CLIENT_CODE)) {
+    passwordHash(defaultClientPasswordHash()) {
 }
 
 Client::Client(std::string_view nameValue, std::string_view phoneValue)
@@ -18,7 +20,7 @@ Client::Client(std::string_view nameValue, std::string_view phoneValue)
 Client::Client(int idValue, std::string_view nameValue, std::string_view phoneValue, bool bannedValue, // NOSONAR: full-state restore constructor used by the loader
     std::string_view reason, int visits, int noShows, int cancels, double spent)
     : Person(idValue, "", ""), banned(false), visitsCount(0), noShowCount(0), cancelCount(0), totalSpent(0.0),
-    passwordHash(hashPassword(DEFAULT_CLIENT_CODE)) {
+    passwordHash(defaultClientPasswordHash()) {
     if (idValue <= 0) throw InvalidDataException("номер клиента", "должно быть положительным");
     setName(nameValue);
     setPhone(phoneValue);
@@ -30,7 +32,7 @@ Client::Client(int idValue, std::string_view nameValue, std::string_view phoneVa
     cancelCount = cancels;
     totalSpent = spent;
     if (bannedValue) ban(reason);
-    login = "client" + std::to_string(idValue);
+    login = std::format("client{}", idValue);
     if (counter <= idValue) counter = idValue + 1;
 }
 
@@ -52,7 +54,7 @@ void Client::setLogin(std::string_view loginValue) {
 std::string Client::getPasswordHash() const { return passwordHash; }
 
 bool Client::checkPassword(std::string_view password) const {
-    return passwordHash == hashPassword(password);
+    return verifyPassword(password, passwordHash);
 }
 
 void Client::setPassword(std::string_view password) {
@@ -60,7 +62,7 @@ void Client::setPassword(std::string_view password) {
 }
 
 void Client::setPasswordHash(std::string_view hash) {
-    if (hash.size() != PASSWORD_HASH_LENGTH) throw InvalidDataException("пароль клиента", "повреждённое значение");
+    if (!isValidPasswordHash(hash)) throw InvalidDataException("пароль клиента", "повреждённое значение");
     passwordHash = std::string(hash);
 }
 
@@ -107,8 +109,7 @@ void Client::registerNoShow() { noShowCount++; }
 void Client::registerCancel() { cancelCount++; }
 
 bool Client::operator==(const Client& other) const { return getPhone() == other.getPhone(); }
-bool Client::operator<(const Client& other) const { return visitsCount < other.visitsCount; }
-bool Client::operator>(const Client& other) const { return visitsCount > other.visitsCount; }
+std::strong_ordering Client::operator<=>(const Client& other) const { return visitsCount <=> other.visitsCount; }
 
 std::string Client::getEntityType() const { return "Client"; }
 

@@ -1,4 +1,5 @@
 #include "data_storage.h"
+#include <format>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -196,8 +197,8 @@ namespace {
     vector<string> readFields(LoadContext& ctx, size_t expectedCount) {
         vector<string> fields = splitLine(readLine(ctx));
         if (fields.size() != expectedCount) {
-            throw FileFormatException(ctx.lineNumber,
-                "ожидалось полей: " + to_string(expectedCount) + ", найдено: " + to_string(fields.size()));
+            throw FileFormatException(ctx.lineNumber, std::format("ожидалось полей: {}, найдено: {}", expectedCount,
+                fields.size()));
         }
         return fields;
     }
@@ -225,8 +226,8 @@ namespace {
     int parseId(const string& text, const LoadContext& ctx, const string& field) {
         int value = parseInt(text, ctx, field);
         if (value < 1 || value > MAX_ID) {
-            throw FileFormatException(ctx.lineNumber,
-                "поле «" + field + "» должно быть от 1 до " + to_string(MAX_ID) + ", найдено " + text);
+            throw FileFormatException(ctx.lineNumber, std::format("поле «{}» должно быть от 1 до {}, найдено {}",
+                field, MAX_ID, text));
         }
         return value;
     }
@@ -257,8 +258,8 @@ namespace {
     template <typename T>
     void requireNewId(const unordered_map<int, shared_ptr<T>>& items, int id, const LoadContext& ctx,
         const string& kind) {
-        if (items.count(id) > 0) {
-            throw FileFormatException(ctx.lineNumber, "повторяющийся номер (" + kind + "): " + to_string(id));
+        if (items.contains(id)) {
+            throw FileFormatException(ctx.lineNumber, std::format("повторяющийся номер ({}): {}", kind, id));
         }
     }
 
@@ -267,7 +268,8 @@ namespace {
         const string& kind) {
         typename unordered_map<int, shared_ptr<T>>::const_iterator found = items.find(id);
         if (found == items.end()) {
-            throw FileFormatException(ctx.lineNumber, "не существует объект (" + kind + ") с номером " + to_string(id));
+            throw FileFormatException(ctx.lineNumber, std::format("не существует объект ({}) с номером {}", kind,
+                id));
         }
         return found->second;
     }
@@ -279,14 +281,13 @@ namespace {
                 "это не файл состояния барбершопа (ожидался заголовок «" + FORMAT_HEADER + "»)");
         }
         if (fields.size() != HEADER_FIELD_COUNT) {
-            throw FileFormatException(ctx.lineNumber,
-                "ожидалось полей: " + to_string(HEADER_FIELD_COUNT) + ", найдено: " + to_string(fields.size()));
+            throw FileFormatException(ctx.lineNumber, std::format("ожидалось полей: {}, найдено: {}",
+                HEADER_FIELD_COUNT, fields.size()));
         }
         int version = parseInt(fields[1], ctx, "версия формата");
         if (version != FORMAT_VERSION) {
             throw FileFormatException(ctx.lineNumber,
-                "неподдерживаемая версия формата " + to_string(version) + " (поддерживается: "
-                + to_string(FORMAT_VERSION) + ")");
+                std::format("неподдерживаемая версия формата {} (поддерживается: {})", version, FORMAT_VERSION));
         }
     }
 
@@ -299,7 +300,7 @@ namespace {
         int count = parseInt(fields[1], ctx, "число записей");
         if (count < 0) {
             throw FileFormatException(ctx.lineNumber,
-                "число записей не может быть отрицательным, найдено " + to_string(count));
+                std::format("число записей не может быть отрицательным, найдено {}", count));
         }
         return count;
     }
@@ -332,7 +333,7 @@ namespace {
         if (phone == "+375291110002") return "sergey";
         if (phone == "+375291110003") return "oleg";
         if (phone == "+375291110004") return "pavel";
-        return "client" + to_string(id);
+        return std::format("client{}", id);
     }
 
     void readClients(LoadContext& ctx) {
@@ -340,11 +341,11 @@ namespace {
         for (int i = 0; i < count; i++) {
             vector<string> f = splitLine(readLine(ctx));
             bool hasLogin = f.size() == CLIENT_FIELD_COUNT;
-            if (f.size() == CLIENT_FIELD_COUNT - 2) f.push_back(hashPassword(DEFAULT_CLIENT_CODE));
+            if (f.size() == CLIENT_FIELD_COUNT - 2) f.push_back(defaultClientPasswordHash());
             if (f.size() == CLIENT_FIELD_COUNT - 1) f.emplace_back();
             if (f.size() != CLIENT_FIELD_COUNT) {
-                throw FileFormatException(ctx.lineNumber,
-                    "ожидалось полей: " + to_string(CLIENT_FIELD_COUNT) + ", найдено: " + to_string(f.size()));
+                throw FileFormatException(ctx.lineNumber, std::format("ожидалось полей: {}, найдено: {}",
+                    CLIENT_FIELD_COUNT, f.size()));
             }
             int id = parseId(f[0], ctx, "номер клиента");
             requireNewId(ctx.clients, id, ctx, "Клиент");
@@ -358,7 +359,7 @@ namespace {
             double spent = parseDouble(f[8], ctx, "потрачено");
             auto client = make_shared<Client>(id, f[1], f[2], banned, f[4], visits, noShows,
                 cancels, spent);
-            if (f[9].size() != PASSWORD_HASH_LENGTH) {
+            if (!isValidPasswordHash(f[9])) {
                 throw FileFormatException(ctx.lineNumber, "поле «пароль» повреждено");
             }
             client->setPasswordHash(f[9]);
@@ -420,7 +421,7 @@ namespace {
             vector<string> f = readFields(ctx, ADMINISTRATOR_FIELD_COUNT);
             int id = parseId(f[0], ctx, "номер администратора");
             if (!usedIds.insert(id).second) {
-                throw FileFormatException(ctx.lineNumber, "повторяющийся номер администратора: " + to_string(id));
+                throw FileFormatException(ctx.lineNumber, std::format("повторяющийся номер администратора: {}", id));
             }
             *ctx.shop += make_shared<Administrator>(id, f[1], f[2], f[3], f[4], f[5]);
         }
@@ -432,8 +433,8 @@ namespace {
             vector<string> f = splitLine(readLine(ctx));
             if (f.size() == APPOINTMENT_FIELD_COUNT - 1) f.emplace_back();
             if (f.size() != APPOINTMENT_FIELD_COUNT) {
-                throw FileFormatException(ctx.lineNumber,
-                    "ожидалось полей: " + to_string(APPOINTMENT_FIELD_COUNT) + ", найдено: " + to_string(f.size()));
+                throw FileFormatException(ctx.lineNumber, std::format("ожидалось полей: {}, найдено: {}",
+                    APPOINTMENT_FIELD_COUNT, f.size()));
             }
             int id = parseId(f[0], ctx, "номер записи");
             requireNewId(ctx.appointments, id, ctx, "Запись");
@@ -476,9 +477,9 @@ namespace {
             ctx.paidAppointmentIds.insert(appointmentId);
         }
         for (const auto& [id, appointment] : ctx.appointments) {
-            if (appointment->isPaid() && ctx.paidAppointmentIds.count(id) == 0) {
+            if (appointment->isPaid() && !ctx.paidAppointmentIds.contains(id)) {
                 throw FileFormatException(ctx.lineNumber,
-                    "запись №" + to_string(id) + " отмечена как оплаченная, но платежа нет");
+                    std::format("запись №{} отмечена как оплаченная, но платежа нет", id));
             }
         }
     }

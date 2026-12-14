@@ -1,4 +1,5 @@
 #include "payment.h"
+#include <compare>
 #include "utils.h"
 #include "exceptions/null_object_exception.h"
 #include "exceptions/invalid_data_exception.h"
@@ -42,8 +43,7 @@ PaymentMethod Payment::getMethod() const { return method; }
 DateTime Payment::getPaidAt() const { return paidAt; }
 
 bool Payment::operator==(const Payment& other) const { return id == other.id; }
-bool Payment::operator<(const Payment& other) const { return amount < other.amount; }
-bool Payment::operator>(const Payment& other) const { return amount > other.amount; }
+std::partial_ordering Payment::operator<=>(const Payment& other) const { return amount <=> other.amount; }
 
 void Payment::printInfo(std::ostream& os) const {
     os << "Payment #" << id << " | " << paidAt << " | " << appointment->getClient()->getName()

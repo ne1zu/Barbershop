@@ -6,7 +6,7 @@
 #include "exceptions/exceptions.h"
 
 AppContext::AppContext(Barbershop& shopValue, std::shared_ptr<Person> user)
-    : shopRef(shopValue), currentUser(std::move(user)) {
+    : shopRef(shopValue), currentUser(std::move(user)) { // NOSONAR: enumerators Master/Client clash with class names
     if (std::dynamic_pointer_cast<Master>(currentUser)) {
         currentRole = Role::Master;
     }

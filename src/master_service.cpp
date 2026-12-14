@@ -1,4 +1,5 @@
 #include "master_service.h"
+#include <format>
 #include "config.h"
 #include "utils.h"
 #include "exceptions/null_object_exception.h"
@@ -28,11 +29,11 @@ void MasterService::setCustomPrice(double priceValue) {
 
 void MasterService::setCustomDuration(int durationValue) {
     if (durationValue < 0 || durationValue > MAX_SERVICE_MINUTES) {
-        throw InvalidDataException("длительность", "от 0 до " + std::to_string(MAX_SERVICE_MINUTES)
-            + " (0 — стандартная длительность)");
+        throw InvalidDataException("длительность", std::format("от 0 до {} (0 — стандартная длительность)",
+            MAX_SERVICE_MINUTES));
     }
     if (durationValue % GRID_STEP_MINUTES != 0) {
-        throw InvalidDataException("длительность", "кратна " + std::to_string(GRID_STEP_MINUTES) + " минутам");
+        throw InvalidDataException("длительность", std::format("кратна {} минутам", GRID_STEP_MINUTES));
     }
     customDuration = durationValue;
 }

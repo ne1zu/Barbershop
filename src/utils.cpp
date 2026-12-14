@@ -1,4 +1,6 @@
 #include "utils.h"
+#include <algorithm>
+#include <format>
 #include <cctype>
 #include <cmath>
 #include <iomanip>
@@ -16,14 +18,11 @@ bool isStorableText(std::string_view text) {
 
 bool isDigits(std::string_view text) {
     if (text.empty()) return false;
-    for (char symbol : text) {
-        if (!std::isdigit(static_cast<unsigned char>(symbol))) return false;
-    }
-    return true;
+    return std::ranges::all_of(text, [](char symbol) { return std::isdigit(static_cast<unsigned char>(symbol)) != 0; });
 }
 
 bool isValidPhone(std::string_view phone) {
-    if (phone.size() != 13 || phone.substr(0, 4) != "+375") return false;
+    if (phone.size() != 13 || !phone.starts_with("+375")) return false;
     for (std::size_t i = 4; i < phone.size(); ++i) {
         if (!std::isdigit(static_cast<unsigned char>(phone[i]))) return false;
     }
@@ -32,10 +31,9 @@ bool isValidPhone(std::string_view phone) {
 
 bool isValidLogin(std::string_view login) {
     if (login.size() < 3 || login.size() > 20) return false;
-    for (char symbol : login) {
-        if (!std::isalnum(static_cast<unsigned char>(symbol)) && symbol != '_') return false;
-    }
-    return true;
+    return std::ranges::all_of(login, [](char symbol) {
+        return std::isalnum(static_cast<unsigned char>(symbol)) != 0 || symbol == '_';
+    });
 }
 
 double roundMoney(double value) {
@@ -43,20 +41,16 @@ double roundMoney(double value) {
 }
 
 std::string formatMoney(double value) {
-    std::ostringstream out;
-    out << std::fixed << std::setprecision(2) << value;
-    return out.str();
+    return std::format("{:.2f}", value);
 }
 
 std::string formatMinutes(int minutes) {
-    std::ostringstream out;
-    out << std::setfill('0') << std::setw(2) << minutes / 60 << ":" << std::setw(2) << minutes % 60;
-    return out.str();
+    return std::format("{:02}:{:02}", minutes / 60, minutes % 60);
 }
 
 std::string makePasswordHash(std::string_view password) {
     if (static_cast<int>(password.size()) < MIN_PASSWORD_LENGTH) {
-        throw InvalidDataException("пароль", "не короче " + std::to_string(MIN_PASSWORD_LENGTH) + " символов");
+        throw InvalidDataException("пароль", std::format("не короче {} символов", MIN_PASSWORD_LENGTH));
     }
     return hashPassword(password);
 }

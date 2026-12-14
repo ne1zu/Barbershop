@@ -1,5 +1,6 @@
 #include "ClientsPage.h"
 #include "QtOwnership.h"
+#include <format>
 #include <array>
 #include <set>
 #include <QAction>
@@ -195,7 +196,7 @@ namespace {
     }
 
     bool matchesMode(const Client& client, int mode, const std::set<int>& mine) {
-        if (mode == 3) return mine.count(client.getId()) > 0;
+        if (mode == 3) return mine.contains(client.getId());
         if (mode == 1) return !client.isBanned();
         if (mode == 2) return client.isBanned();
         return true;
@@ -407,7 +408,7 @@ void ClientsPage::onEditVisits() {
     }
     try {
         client->setVisitsCount(visits);
-        shop().log("EDIT", "Client '" + client->getName() + "': visits set to " + std::to_string(visits));
+        shop().log("EDIT", std::format("Client '{}': visits set to {}", client->getName(), visits));
         emit dataChanged();
         showDetails();
     }

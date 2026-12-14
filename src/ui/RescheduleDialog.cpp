@@ -1,5 +1,6 @@
 #include "RescheduleDialog.h"
 #include "QtOwnership.h"
+#include <algorithm>
 #include <QComboBox>
 #include <QDateEdit>
 #include <QDialogButtonBox>
@@ -14,13 +15,12 @@
 namespace {
     bool conflictsWithOthers(const Barbershop& shop, const Appointment& self, const DateTime& start) {
         int duration = self.getDuration();
-        for (const auto& item : shop.getAppointments()) {
-            if (item.get() == &self || !item->occupiesTime()) continue;
+        return std::ranges::any_of(shop.getAppointments(), [&](const std::shared_ptr<Appointment>& item) {
+            if (item.get() == &self || !item->occupiesTime()) return false;
             bool sameMaster = *item->getMaster() == *self.getMaster();
             bool sameClient = *item->getClient() == *self.getClient();
-            if ((sameMaster || sameClient) && item->overlapsInterval(start, duration)) return true;
-        }
-        return false;
+            return (sameMaster || sameClient) && item->overlapsInterval(start, duration);
+        });
     }
 }
 

@@ -1,4 +1,5 @@
 #pragma once
+#include <compare>
 #include <string>
 #include <iostream>
 #include <memory>
@@ -34,6 +35,8 @@ private:
     void setStart(const DateTime& startValue);
     void markPaid();
     void markReviewed(bool value);
+    void setMaster(std::shared_ptr<Master> masterValue);
+    void setPriceAndDuration(double priceValue, int durationValue);
     void assignId();
 
 public:
@@ -65,8 +68,7 @@ public:
     bool overlapsInterval(const DateTime& otherStart, int otherDuration) const;
 
     bool operator==(const Appointment& other) const;
-    bool operator<(const Appointment& other) const;
-    bool operator>(const Appointment& other) const;
+    std::strong_ordering operator<=>(const Appointment& other) const;
 
     std::string getEntityType() const;
     void printInfo(std::ostream& os) const;

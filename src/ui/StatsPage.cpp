@@ -52,9 +52,10 @@ namespace {
     private:
         QVariantAnimation* animation;
         bool started = false;
+        double progress = 0.0;
 
     protected:
-        double progress = 0.0;
+        double progressValue() const { return progress; }
 
         void showEvent(QShowEvent* event) override {
             QWidget::showEvent(event);
@@ -81,8 +82,10 @@ namespace {
         HeatCounts counts{};
         for (const auto& appointment : shop.getAppointments()) {
             if (onlyMaster != nullptr && appointment->getMaster().get() != onlyMaster) continue;
-            const AppointmentStatus status = appointment->getStatus();
-            if (status == AppointmentStatus::Cancelled || status == AppointmentStatus::NoShow) continue;
+            if (const AppointmentStatus status = appointment->getStatus();
+                status == AppointmentStatus::Cancelled || status == AppointmentStatus::NoShow) {
+                continue;
+            }
             counts[static_cast<std::size_t>(appointment->getStart().dayOfWeek())]
                 [static_cast<std::size_t>(appointment->getStart().getHour())]++;
         }
@@ -133,7 +136,7 @@ namespace {
                     QString::fromUtf8(days[static_cast<std::size_t>(row)]));
                 for (int column = 0; column < hours(); ++column) {
                     const int value = counts[static_cast<std::size_t>(row)][static_cast<std::size_t>(firstHour + column)];
-                    const double local = clamp01(progress * 1.8 - column * 0.045 - row * 0.02);
+                    const double local = clamp01(progressValue() * 1.8 - column * 0.045 - row * 0.02);
                     const double strength = value == 0 ? 0.0 : std::pow(static_cast<double>(value) / maxCount, 0.8);
                     const QRectF rect = cellRect(row, column);
                     p.setPen(Qt::NoPen);
@@ -162,19 +165,23 @@ namespace {
             p.drawText(QRectF(width() - 44, legendTop, 40, 16), Qt::AlignLeft | Qt::AlignVCenter, QString::fromUtf8("чаще"));
         }
 
+        bool cellAt(const QPointF& position, int& row, int& column) const {
+            for (int r = 0; r < 7; ++r) {
+                for (int c = 0; c < hours(); ++c) {
+                    if (!cellRect(r, c).contains(position)) continue;
+                    row = r;
+                    column = c;
+                    return true;
+                }
+            }
+            return false;
+        }
+
         void mouseMoveEvent(QMouseEvent* event) override {
             const QPointF position = event->position();
             int row = -1;
             int column = -1;
-            for (int r = 0; r < 7 && row < 0; ++r) {
-                for (int c = 0; c < hours(); ++c) {
-                    if (cellRect(r, c).contains(position)) {
-                        row = r;
-                        column = c;
-                        break;
-                    }
-                }
-            }
+            cellAt(position, row, column);
             if (row == hoverRow && column == hoverColumn) return;
             hoverRow = row;
             hoverColumn = column;
@@ -201,10 +208,10 @@ namespace {
             setMouseTracking(true);
             int first = 23;
             int last = 0;
-            for (std::size_t row = 0; row < counts.size(); ++row) {
-                for (std::size_t hour = 0; hour < 24; ++hour) {
-                    if (counts[row][hour] == 0) continue;
-                    maxCount = std::max(maxCount, counts[row][hour]);
+            for (const auto& dayCounts : counts) {
+                for (std::size_t hour = 0; hour < dayCounts.size(); ++hour) {
+                    if (dayCounts[hour] == 0) continue;
+                    maxCount = std::max(maxCount, dayCounts[hour]);
                     first = std::min(first, static_cast<int>(hour));
                     last = std::max(last, static_cast<int>(hour));
                 }
@@ -228,7 +235,7 @@ namespace {
         std::vector<DayRevenue> result;
         const DateTime now = DateTime::now();
         for (int back = days - 1; back >= 0; --back) {
-            result.push_back({ qs(now.addDays(-back).dateString()).left(5), 0.0 });
+            result.emplace_back(qs(now.addDays(-back).dateString()).left(5), 0.0);
         }
         for (const auto& payment : shop.getPayments()) {
             const long long back = now.dayNumber() - payment->getPaidAt().dayNumber();
@@ -267,7 +274,7 @@ namespace {
                     QString::number(maxValue * line / 4.0, 'f', 0));
             }
             for (std::size_t i = 0; i < items.size(); ++i) {
-                const double local = easeOut(clamp01(progress * 1.5 - static_cast<double>(i) * 0.03));
+                const double local = easeOut(clamp01(progressValue() * 1.5 - static_cast<double>(i) * 0.03));
                 const double height = area.height() * items[i].amount / maxValue * local;
                 const double barWidth = slot() * 0.62;
                 const QRectF bar(area.left() + slot() * static_cast<double>(i) + (slot() - barWidth) / 2.0,
@@ -343,7 +350,7 @@ namespace {
             double start = 90.0;
             for (const auto& slice : slices) {
                 if (slice.value == 0 || total == 0) continue;
-                const double span = 360.0 * slice.value / total * easeOut(progress);
+                const double span = 360.0 * slice.value / total * easeOut(progressValue());
                 p.setPen(QPen(slice.color, ringWidth, Qt::SolidLine, Qt::FlatCap));
                 p.drawArc(ring, static_cast<int>(start * 16), static_cast<int>(-std::max(0.0, span - 2.0) * 16));
                 start -= span;
@@ -354,7 +361,7 @@ namespace {
             p.setFont(big);
             p.setPen(QColor("#ededf0"));
             p.drawText(QRectF(ring.left(), ring.center().y() - 22, ring.width(), 30), Qt::AlignCenter,
-                QString::number(static_cast<int>(std::round(total * easeOut(progress)))));
+                QString::number(static_cast<int>(std::round(total * easeOut(progressValue())))));
             QFont small = font();
             small.setPixelSize(11);
             p.setFont(small);
@@ -391,14 +398,15 @@ namespace {
     };
 
     std::vector<DonutSlice> statusSlices(int pending, int confirmed, int arrived, int noShow, int cancelled) {
-        return { { statusText(AppointmentStatus::Pending), pending, QColor("#e8b04a") },
-            { statusText(AppointmentStatus::Confirmed), confirmed, QColor("#46c28e") },
-            { statusText(AppointmentStatus::Arrived), arrived, QColor("#55b2e6") },
-            { statusText(AppointmentStatus::NoShow), noShow, QColor("#ef6b70") },
-            { statusText(AppointmentStatus::Cancelled), cancelled, QColor("#7d7d86") } };
+        using enum AppointmentStatus;
+        return { { statusText(Pending), pending, QColor("#e8b04a") },
+            { statusText(Confirmed), confirmed, QColor("#46c28e") },
+            { statusText(Arrived), arrived, QColor("#55b2e6") },
+            { statusText(NoShow), noShow, QColor("#ef6b70") },
+            { statusText(Cancelled), cancelled, QColor("#7d7d86") } };
     }
 
-    void animateCountUp(QWidget* root) {
+    void animateCountUp(const QWidget* root) {
         static const QRegularExpression pattern(QStringLiteral("^(\\D*?)(\\d+(?:[.,]\\d+)?)(.*)$"));
         for (QLabel* label : root->findChildren<QLabel*>()) {
             if (label->objectName() != "statValue" && label->objectName() != "statValueAccent") continue;

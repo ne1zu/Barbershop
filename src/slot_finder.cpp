@@ -1,4 +1,5 @@
 #include "slot_finder.h"
+#include <format>
 #include <algorithm>
 #include <cmath>
 #include <numeric>
@@ -14,7 +15,7 @@ namespace {
 
     AppointmentsByMaster groupByMaster(const Collection<Appointment>& appointments) {
         AppointmentsByMaster groups;
-        std::for_each(appointments.begin(), appointments.end(), [&groups](const std::shared_ptr<Appointment>& item) {
+        std::ranges::for_each(appointments, [&groups](const std::shared_ptr<Appointment>& item) {
             if (item->occupiesTime()) groups[item->getMaster()->getId()].push_back(item);
         });
         return groups;
@@ -24,7 +25,7 @@ namespace {
         const DateTime& start, int duration) {
         DateTime end = start.addMinutes(duration);
         if (start.minuteOfDay() == master.getWorkStart() || end.minuteOfDay() == master.getWorkEnd()) return true;
-        return std::any_of(masterAppointments.begin(), masterAppointments.end(),
+        return std::ranges::any_of(masterAppointments,
             [&](const std::shared_ptr<Appointment>& item) { return item->getEnd() == start || item->getStart() == end; });
     }
 
@@ -87,7 +88,7 @@ std::vector<DateTime> findFreeStartTimes(const Barbershop& shop, const Master& m
 std::vector<SlotOption> suggestSlots(const Barbershop& shop, const SlotRequest& request) {
     if (!request.service) throw NullObjectException("suggestSlots", "service");
     if (request.days < 1 || request.days > MAX_SEARCH_DAYS) {
-        throw InvalidDataException("дни", "от 1 до " + std::to_string(MAX_SEARCH_DAYS));
+        throw InvalidDataException("дни", std::format("от 1 до {}", MAX_SEARCH_DAYS));
     }
 
     Collection<Master> candidates;
@@ -108,7 +109,7 @@ std::vector<SlotOption> suggestSlots(const Barbershop& shop, const SlotRequest& 
         option.score = calculateScore(request, option, averagePrice, byMaster[option.master->getId()], duration);
     }
 
-    std::stable_sort(options.begin(), options.end(), isBetter);
+    std::ranges::stable_sort(options, isBetter);
     if (static_cast<int>(options.size()) > SUGGESTION_LIMIT) options.resize(SUGGESTION_LIMIT);
     return options;
 }

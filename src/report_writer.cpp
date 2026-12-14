@@ -1,4 +1,5 @@
 #include "report_writer.h"
+#include <format>
 #include <fstream>
 #include <iomanip>
 #include <sstream>
@@ -60,9 +61,7 @@ namespace {
     }
 
     std::string oneDecimal(double value) {
-        std::ostringstream out;
-        out << std::fixed << std::setprecision(1) << value;
-        return out.str();
+        return std::format("{:.1f}", value);
     }
 
     void writeReviews(std::ostream& os, const ShopStatistics& stats) {
@@ -74,7 +73,7 @@ namespace {
 
     std::string formatRating(double rating, int reviewsCount) {
         if (reviewsCount == 0) return "нет отзывов";
-        return oneDecimal(rating) + ", отзывов " + std::to_string(reviewsCount);
+        return std::format("{}, отзывов {}", oneDecimal(rating), reviewsCount);
     }
 
     void writeMasters(std::ostream& os, const Barbershop& shop) {

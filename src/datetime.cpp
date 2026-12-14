@@ -1,3 +1,5 @@
+#include <compare>
+#include <format>
 #include <chrono>
 #include <array>
 #include "datetime.h"
@@ -39,8 +41,7 @@ DateTime::DateTime() : year(MIN_YEAR), month(1), day(1), hour(0), minute(0) {}
 DateTime::DateTime(int yearValue, int monthValue, int dayValue, int hourValue, int minuteValue)
     : year(yearValue), month(monthValue), day(dayValue), hour(hourValue), minute(minuteValue) {
     if (!isValidDate(dayValue, monthValue, yearValue)) {
-        throw InvalidDataException("дата", "такой даты нет: " + std::to_string(dayValue) + "."
-            + std::to_string(monthValue) + "." + std::to_string(yearValue));
+        throw InvalidDataException("дата", std::format("такой даты нет: {}.{}.{}", dayValue, monthValue, yearValue));
     }
     if (!isValidTime(hourValue, minuteValue)) {
         throw InvalidDataException("время", "часы 0–23, минуты 0–59");
@@ -135,15 +136,11 @@ DateTime DateTime::withMinuteOfDay(int minutes) const {
 }
 
 std::string DateTime::dateString() const {
-    std::ostringstream out;
-    out << std::setfill('0') << std::setw(2) << day << "." << std::setw(2) << month << "." << year;
-    return out.str();
+    return std::format("{:02}.{:02}.{}", day, month, year);
 }
 
 std::string DateTime::timeString() const {
-    std::ostringstream out;
-    out << std::setfill('0') << std::setw(2) << hour << ":" << std::setw(2) << minute;
-    return out.str();
+    return std::format("{:02}:{:02}", hour, minute);
 }
 
 std::string DateTime::toString() const {
@@ -151,11 +148,7 @@ std::string DateTime::toString() const {
 }
 
 bool DateTime::operator==(const DateTime& other) const { return toMinutes() == other.toMinutes(); }
-bool DateTime::operator!=(const DateTime& other) const { return !(*this == other); }
-bool DateTime::operator<(const DateTime& other) const { return toMinutes() < other.toMinutes(); }
-bool DateTime::operator>(const DateTime& other) const { return toMinutes() > other.toMinutes(); }
-bool DateTime::operator<=(const DateTime& other) const { return !(*this > other); }
-bool DateTime::operator>=(const DateTime& other) const { return !(*this < other); }
+std::strong_ordering DateTime::operator<=>(const DateTime& other) const { return toMinutes() <=> other.toMinutes(); }
 
 std::ostream& DateTime::writeTo(std::ostream& os) const {
     const DateTime& value = *this;

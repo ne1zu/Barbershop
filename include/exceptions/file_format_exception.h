@@ -1,4 +1,5 @@
 #pragma once
+#include <format>
 #include <string>
 #include "barbershop_exception.h"
 
@@ -7,9 +8,7 @@ private:
     int line;
 
 public:
-    FileFormatException(int lineNumber, const std::string& message)
-        : BarbershopException("Ошибка данных в строке " + std::to_string(lineNumber) + ": " + message),
-        line(lineNumber) {}
-
-    int getLine() const { return line; }
+    FileFormatException(int lineNumber,
+        const std::string& message) : BarbershopException(std::format("Ошибка данных в строке {}: {}", lineNumber,
+        message)), line(lineNumber) {} int getLine() const { return line; }
 };

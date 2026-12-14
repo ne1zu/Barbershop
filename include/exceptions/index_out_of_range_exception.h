@@ -1,4 +1,5 @@
 #pragma once
+#include <format>
 #include <string>
 #include "barbershop_exception.h"
 
@@ -8,10 +9,10 @@ private:
     int size;
 
     static std::string makeMessage(int indexValue, int sizeValue) {
-        std::string text = "Индекс " + std::to_string(indexValue) + " вне допустимого диапазона";
+        std::string text = std::format("Индекс {} вне допустимого диапазона", indexValue);
         if (sizeValue <= 0) return text + ", коллекция пуста.";
         if (sizeValue == 1) return text + ", допустим только индекс 0.";
-        return text + ", допустимые индексы: 0.." + std::to_string(sizeValue - 1) + ".";
+        return std::format("{}, допустимые индексы: 0..{}.", text, sizeValue - 1);
     }
 
 public:

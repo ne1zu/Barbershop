@@ -1,4 +1,5 @@
 #pragma once
+#include <compare>
 #include <string>
 #include <iostream>
 #include <memory>
@@ -34,8 +35,7 @@ public:
     DateTime getPaidAt() const;
 
     bool operator==(const Payment& other) const;
-    bool operator<(const Payment& other) const;
-    bool operator>(const Payment& other) const;
+    std::partial_ordering operator<=>(const Payment& other) const;
 
     void printInfo(std::ostream& os) const;
 

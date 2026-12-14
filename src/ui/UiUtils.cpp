@@ -1,5 +1,6 @@
 #include "UiUtils.h"
 #include "QtOwnership.h"
+#include <numbers>
 #include <array>
 #include <algorithm>
 #include <cmath>
@@ -26,7 +27,7 @@ namespace {
     QPolygonF regularPolygon(const QPointF& center, double radius, int sides, double startAngleDegrees) {
         QPolygonF polygon;
         for (int i = 0; i < sides; ++i) {
-            const double angle = (startAngleDegrees + 360.0 * i / sides) * 3.14159265358979323846 / 180.0;
+            const double angle = (startAngleDegrees + 360.0 * i / sides) * std::numbers::pi / 180.0;
             polygon << QPointF(center.x() + radius * std::cos(angle), center.y() + radius * std::sin(angle));
         }
         return polygon;
@@ -141,23 +142,25 @@ QString money(double value) {
 }
 
 QString statusText(AppointmentStatus status) {
+    using enum AppointmentStatus;
     switch (status) {
-    case AppointmentStatus::Pending: return QString::fromUtf8("Ожидает");
-    case AppointmentStatus::Confirmed: return QString::fromUtf8("Подтверждена");
-    case AppointmentStatus::Arrived: return QString::fromUtf8("Пришёл");
-    case AppointmentStatus::NoShow: return QString::fromUtf8("Неявка");
-    case AppointmentStatus::Cancelled: return QString::fromUtf8("Отменена");
+    case Pending: return QString::fromUtf8("Ожидает");
+    case Confirmed: return QString::fromUtf8("Подтверждена");
+    case Arrived: return QString::fromUtf8("Пришёл");
+    case NoShow: return QString::fromUtf8("Неявка");
+    case Cancelled: return QString::fromUtf8("Отменена");
     }
     return QString();
 }
 
 QString statusKind(AppointmentStatus status) {
+    using enum AppointmentStatus;
     switch (status) {
-    case AppointmentStatus::Pending: return "pending";
-    case AppointmentStatus::Confirmed: return "confirmed";
-    case AppointmentStatus::Arrived: return "arrived";
-    case AppointmentStatus::NoShow: return "noshow";
-    case AppointmentStatus::Cancelled: return "cancelled";
+    case Pending: return "pending";
+    case Confirmed: return "confirmed";
+    case Arrived: return "arrived";
+    case NoShow: return "noshow";
+    case Cancelled: return "cancelled";
     }
     return QString();
 }
@@ -249,15 +252,15 @@ namespace {
 std::vector<std::shared_ptr<Appointment>> sortedAppointments(const Barbershop& shop) {
     std::vector<std::shared_ptr<Appointment>> result;
     for (const auto& item : shop.getAppointments()) result.push_back(item);
-    std::sort(result.begin(), result.end(), startsEarlier);
+    std::ranges::sort(result, startsEarlier);
     return result;
 }
 
 std::vector<std::shared_ptr<Appointment>> sortedAppointments(const Barbershop& shop, int order) {
     std::vector<std::shared_ptr<Appointment>> result = sortedAppointments(shop);
-    if (order == 1) std::reverse(result.begin(), result.end());
+    if (order == 1) std::ranges::reverse(result);
     else if (order == 2 || order == 3) {
-        std::stable_sort(result.begin(), result.end(),
+        std::ranges::stable_sort(result,
             [order](const std::shared_ptr<Appointment>& first, const std::shared_ptr<Appointment>& second) {
                 if (first->getCreatedAt().toMinutes() != second->getCreatedAt().toMinutes()) {
                     return order == 2 ? first->getCreatedAt().toMinutes() > second->getCreatedAt().toMinutes()
@@ -333,7 +336,7 @@ std::vector<std::shared_ptr<Appointment>> unreviewedVisits(const Barbershop& sho
             result.push_back(appointment);
         }
     }
-    std::sort(result.begin(), result.end(), [](const std::shared_ptr<Appointment>& first,
+    std::ranges::sort(result, [](const std::shared_ptr<Appointment>& first,
         const std::shared_ptr<Appointment>& second) { return first->getStart() > second->getStart(); });
     return result;
 }
@@ -726,7 +729,7 @@ namespace {
         else if (name == "star") {
             QPolygonF star;
             for (int i = 0; i < 10; ++i) {
-                const double angle = (-90.0 + 36.0 * i) * 3.14159265358979323846 / 180.0;
+                const double angle = (-90.0 + 36.0 * i) * std::numbers::pi / 180.0;
                 const double radius = i % 2 == 0 ? 7.6 : 3.4;
                 star << QPointF(10 + radius * std::cos(angle), 10.5 + radius * std::sin(angle));
             }

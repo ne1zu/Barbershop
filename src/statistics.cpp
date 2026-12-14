@@ -30,34 +30,35 @@ namespace {
         stats.smallestPayment = smallest->getAmount();
         stats.largestPayment = largest->getAmount();
 
-        std::for_each(payments.begin(), payments.end(), [&stats](const std::shared_ptr<Payment>& payment) {
+        std::ranges::for_each(payments, [&stats](const std::shared_ptr<Payment>& payment) {
             stats.revenueByMaster[payment->getAppointment()->getMaster()->getName()] += payment->getAmount();
         });
-        auto best = std::max_element(stats.revenueByMaster.begin(),
-            stats.revenueByMaster.end(), isGreaterRevenue);
+        auto best = std::ranges::max_element(stats.revenueByMaster,
+            isGreaterRevenue);
         stats.topMaster = best->first;
         stats.topMasterRevenue = best->second;
     }
 
     void fillAppointmentStatistics(const Barbershop& shop, ShopStatistics& stats) {
+        using enum AppointmentStatus;
         const Collection<Appointment>& appointments = shop.getAppointments();
-        stats.pending = countIf(appointments, hasStatus, AppointmentStatus::Pending);
-        stats.confirmed = countIf(appointments, hasStatus, AppointmentStatus::Confirmed);
-        stats.arrived = countIf(appointments, hasStatus, AppointmentStatus::Arrived);
-        stats.noShow = countIf(appointments, hasStatus, AppointmentStatus::NoShow);
-        stats.cancelled = countIf(appointments, hasStatus, AppointmentStatus::Cancelled);
+        stats.pending = countIf(appointments, hasStatus, Pending);
+        stats.confirmed = countIf(appointments, hasStatus, Confirmed);
+        stats.arrived = countIf(appointments, hasStatus, Arrived);
+        stats.noShow = countIf(appointments, hasStatus, NoShow);
+        stats.cancelled = countIf(appointments, hasStatus, Cancelled);
 
         std::set<int> servedIds;
-        std::for_each(appointments.begin(), appointments.end(), [&](const std::shared_ptr<Appointment>& item) {
-            if (item->getStatus() != AppointmentStatus::Arrived) return;
+        std::ranges::for_each(appointments, [&](const std::shared_ptr<Appointment>& item) {
+            if (item->getStatus() != Arrived) return;
             servedIds.insert(item->getClient()->getId());
             stats.visitsByService[item->getService()->getName()]++;
         });
         stats.servedClients = static_cast<int>(servedIds.size());
         if (stats.visitsByService.empty()) return;
 
-        auto best = std::max_element(stats.visitsByService.begin(),
-            stats.visitsByService.end(), isGreaterCount);
+        auto best = std::ranges::max_element(stats.visitsByService,
+            isGreaterCount);
         stats.topService = best->first;
         stats.topServiceVisits = best->second;
     }
@@ -67,7 +68,7 @@ namespace {
         stats.clients = clients.getCount();
         stats.newClients = countIf(clients, isNewClient);
         stats.bannedClients = countIf(clients, isBannedClient);
-        std::for_each(clients.begin(), clients.end(), [&stats](const std::shared_ptr<Client>& client) {
+        std::ranges::for_each(clients, [&stats](const std::shared_ptr<Client>& client) {
             stats.clientsByLevel[client->classify()]++;
         });
     }
@@ -109,7 +110,7 @@ MasterStatistics calculateMasterStatistics(const Barbershop& shop, const Master&
     stats.upcoming = countIf(ofMaster, isActiveAppointment);
 
     std::set<int> clientIds;
-    std::for_each(ofMaster.begin(), ofMaster.end(), [&clientIds](const std::shared_ptr<Appointment>& item) {
+    std::ranges::for_each(ofMaster, [&clientIds](const std::shared_ptr<Appointment>& item) {
         if (item->getStatus() == AppointmentStatus::Arrived) clientIds.insert(item->getClient()->getId());
     });
     stats.uniqueClients = static_cast<int>(clientIds.size());

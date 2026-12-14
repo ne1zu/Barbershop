@@ -1,4 +1,5 @@
 #pragma once
+#include <compare>
 #include <string>
 #include <string_view>
 #include <iostream>
@@ -26,8 +27,7 @@ public:
     void setLength(int lengthValue);
 
     bool operator==(const Service& other) const;
-    bool operator<(const Service& other) const;
-    bool operator>(const Service& other) const;
+    std::partial_ordering operator<=>(const Service& other) const;
 
     std::string getEntityType() const;
     void printInfo(std::ostream& os) const;

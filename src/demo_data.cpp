@@ -17,6 +17,7 @@ namespace {
     }
 
     void setDemoCreated(const std::shared_ptr<Appointment>& appointment) {
+        using enum AppointmentStatus;
         int seed = appointment->getId();
         DateTime now = DateTime::now();
         DateTime created = appointment->getStart().addMinutes(-(1440 * (1 + seed % 4) + (seed * 53) % 600));
@@ -190,7 +191,7 @@ namespace {
         const std::size_t space = fullName.find(' ');
         const std::string name = transliterate(fullName.substr(0, space));
         std::string login = name;
-        if (usedLogins.count(login) > 0 && space != std::string_view::npos) {
+        if (usedLogins.contains(login) && space != std::string_view::npos) {
             login = name + "_" + transliterate(fullName.substr(space + 1));
         }
         usedLogins.insert(login);
@@ -260,7 +261,7 @@ namespace {
         for (const auto& appointment : shop.getAppointments()) {
             if (appointment->isPaid() && *appointment->getClient() == *client) visits.push_back(appointment);
         }
-        std::sort(visits.begin(), visits.end(), [](const std::shared_ptr<Appointment>& first,
+        std::ranges::sort(visits, [](const std::shared_ptr<Appointment>& first,
             const std::shared_ptr<Appointment>& second) { return first->getStart() > second->getStart(); });
         std::set<int> result;
         for (std::size_t i = 0; i < visits.size() && i < count; ++i) result.insert(visits[i]->getId());
@@ -279,7 +280,7 @@ namespace {
         std::vector<std::pair<int, double>> targets;
         for (const auto& master : shop.getMasters()) targets.emplace_back(master->getId(), master->getRating());
         for (const auto& appointment : shop.getAppointments()) {
-            if (!appointment->isPaid() || withoutReview.count(appointment->getId()) > 0) continue;
+            if (!appointment->isPaid() || withoutReview.contains(appointment->getId())) continue;
             if (rng.next(100) >= 70) continue;
             double target = 4.5;
             for (const auto& [masterId, masterTarget] : targets) {

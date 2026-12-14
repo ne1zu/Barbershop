@@ -1,5 +1,6 @@
 #include "EntityDialogs.h"
 #include "QtOwnership.h"
+#include <format>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDoubleSpinBox>
@@ -213,8 +214,8 @@ void ServiceDialog::accept() {
             editing->setName(trial.getName());
             editing->setPrice(trial.getPrice());
             editing->setLength(trial.getLength());
-            shop.log("EDIT", "Service '" + oldName + "' changed to '" + trial.getName() + "', "
-                + std::to_string(trial.getPrice()) + " BYN, " + std::to_string(trial.getLength()) + " min");
+            shop.log("EDIT", std::format("Service '{}' changed to '{}', {} BYN, {} min", oldName, trial.getName(),
+                trial.getPrice(), trial.getLength()));
         }
         QDialog::accept();
     }
@@ -245,7 +246,7 @@ void MasterProfileDialog::accept() {
             return;
         }
         master->setExperience(experienceSpin->value());
-        shop.log("EDIT", "Master '" + master->getName() + "': experience " + std::to_string(master->getExperience()));
+        shop.log("EDIT", std::format("Master '{}': experience {}", master->getName(), master->getExperience()));
         QDialog::accept();
     }
     catch (const BarbershopException&) {

@@ -1,4 +1,5 @@
 #include "AppointmentActions.h"
+#include <format>
 #include <QMessageBox>
 #include <QPushButton>
 #include "RescheduleDialog.h"
@@ -15,7 +16,7 @@ namespace {
     }
 
     QString saveReceipt(const Barbershop& shop, QWidget* parent, const Payment& payment) {
-        const std::string filename = "receipt_" + std::to_string(payment.getId()) + ".txt";
+        const std::string filename = std::format("receipt_{}.txt", payment.getId());
         try {
             ReportWriter(filename).writeReceipt(payment);
             shop.log("RECEIPT", "Receipt saved to " + filename);
@@ -45,8 +46,8 @@ namespace {
         if (ctx->isClient()) {
             long long minutesLeft = appointment.getStart().toMinutes() - DateTime::now().toMinutes();
             if (minutesLeft < CANCEL_LIMIT_HOURS * 60) {
-                throw InvalidOperationException("перенос", "клиент может сделать это не позже чем за "
-                    + std::to_string(CANCEL_LIMIT_HOURS) + " ч до начала, позвоните в барбершоп");
+                throw InvalidOperationException("перенос",
+                    std::format("клиент может сделать это не позже чем за {} ч до начала, позвоните в барбершоп", CANCEL_LIMIT_HOURS));
             }
         }
     }
@@ -106,13 +107,14 @@ namespace {
     }
 
     void applyArrivedRules(ActionState& state, const Appointment& appointment, const Situation& situation) {
-        if (situation.status == AppointmentStatus::Confirmed && situation.minutesToStart <= ARRIVAL_EARLY_MINUTES) {
+        using enum AppointmentStatus;
+        if (situation.status == Confirmed && situation.minutesToStart <= ARRIVAL_EARLY_MINUTES) {
             state.arrived = true;
         }
-        else if (situation.status == AppointmentStatus::Pending) {
+        else if (situation.status == Pending) {
             state.arrivedHint = QString::fromUtf8("Сначала подтвердите запись.");
         }
-        else if (situation.status == AppointmentStatus::Confirmed) {
+        else if (situation.status == Confirmed) {
             state.arrivedHint = QString::fromUtf8("Приход можно отметить за %1 минут до начала (с %2).")
                 .arg(ARRIVAL_EARLY_MINUTES)
                 .arg(formatClock(appointment.getStart().minuteOfDay() - ARRIVAL_EARLY_MINUTES));
@@ -123,13 +125,14 @@ namespace {
     }
 
     void applyNoShowRules(ActionState& state, const Appointment& appointment, const Situation& situation) {
-        if (situation.status == AppointmentStatus::Confirmed && situation.minutesToStart <= 0) {
+        using enum AppointmentStatus;
+        if (situation.status == Confirmed && situation.minutesToStart <= 0) {
             state.noShow = true;
         }
-        else if (situation.status == AppointmentStatus::Pending) {
+        else if (situation.status == Pending) {
             state.noShowHint = QString::fromUtf8("Сначала подтвердите запись.");
         }
-        else if (situation.status == AppointmentStatus::Confirmed) {
+        else if (situation.status == Confirmed) {
             state.noShowHint = QString::fromUtf8("Неявку можно отметить, когда наступило время записи (с %1).")
                 .arg(formatClock(appointment.getStart().minuteOfDay()));
         }
@@ -221,6 +224,31 @@ bool cancel(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appoin
         return false;
     }
     return changeStatus(ctx, parent, appointment, AppointmentStatus::Cancelled);
+}
+
+bool move(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment,
+    const std::shared_ptr<Master>& newMaster, const DateTime& newStart) {
+    Barbershop& shop = ctx->shop();
+    try {
+        shop.moveAppointment(appointment, newMaster, newStart, ctx->user(), false);
+        QString text = QString::fromUtf8("Перенести запись клиента «%1» (%2)?\n\nБыло: %3, мастер %4\nСтанет: %5, мастер %6")
+            .arg(qs(appointment->getClient()->getName()), qs(appointment->getService()->getName()),
+                formatDayTime(appointment->getStart()), qs(appointment->getMaster()->getName()),
+                formatDayTime(newStart), qs(newMaster->getName()));
+        if (newMaster.get() != appointment->getMaster().get()) {
+            const double newPrice = newMaster->calculatePrice(*appointment->getService());
+            text += QString::fromUtf8("\n\nЦена: %1 → %2").arg(money(appointment->getPrice()), money(newPrice));
+        }
+        if (!askConfirm(parent, QString::fromUtf8("Перенос записи"), text, QString::fromUtf8("Да, перенести"))) {
+            return false;
+        }
+        shop.moveAppointment(appointment, newMaster, newStart, ctx->user());
+        return true;
+    }
+    catch (const BarbershopException&) {
+        showError(parent, shop);
+        return false;
+    }
 }
 
 bool reschedule(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment) {

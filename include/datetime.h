@@ -1,4 +1,5 @@
 #pragma once
+#include <compare>
 #include <string>
 #include <string_view>
 #include <iostream>
@@ -43,11 +44,7 @@ public:
     std::string toString() const;
 
     bool operator==(const DateTime& other) const;
-    bool operator!=(const DateTime& other) const;
-    bool operator<(const DateTime& other) const;
-    bool operator>(const DateTime& other) const;
-    bool operator<=(const DateTime& other) const;
-    bool operator>=(const DateTime& other) const;
+    std::strong_ordering operator<=>(const DateTime& other) const;
 
     friend std::ostream& operator<<(std::ostream& os, const DateTime& value) { return value.writeTo(os); }
     std::ostream& writeTo(std::ostream& os) const;

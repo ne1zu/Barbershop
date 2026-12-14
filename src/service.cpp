@@ -1,4 +1,6 @@
 #include "service.h"
+#include <compare>
+#include <format>
 #include "config.h"
 #include "utils.h"
 #include "console_input.h"
@@ -42,18 +44,17 @@ void Service::setPrice(double priceValue) {
 
 void Service::setLength(int lengthValue) {
     if (lengthValue <= 0 || lengthValue > MAX_SERVICE_MINUTES) {
-        throw InvalidDataException("длительность", "от 1 до " + std::to_string(MAX_SERVICE_MINUTES)
-            + " мин., указано " + std::to_string(lengthValue));
+        throw InvalidDataException("длительность", std::format("от 1 до {} мин., указано {}", MAX_SERVICE_MINUTES,
+            lengthValue));
     }
     if (lengthValue % GRID_STEP_MINUTES != 0) {
-        throw InvalidDataException("длительность", "кратна " + std::to_string(GRID_STEP_MINUTES) + " минутам");
+        throw InvalidDataException("длительность", std::format("кратна {} минутам", GRID_STEP_MINUTES));
     }
     length = lengthValue;
 }
 
 bool Service::operator==(const Service& other) const { return name == other.name; }
-bool Service::operator<(const Service& other) const { return price < other.price; }
-bool Service::operator>(const Service& other) const { return price > other.price; }
+std::partial_ordering Service::operator<=>(const Service& other) const { return price <=> other.price; }
 
 std::string Service::getEntityType() const { return "Service"; }
 

@@ -288,7 +288,7 @@ void ReviewPrompt::refresh() {
     std::vector<std::shared_ptr<Appointment>> waiting;
     if (me) {
         for (const auto& visit : unreviewedVisits(context->shop(), *me)) {
-            if (dismissed.count(visit->getId()) == 0) waiting.push_back(visit);
+            if (!dismissed.contains(visit->getId())) waiting.push_back(visit);
         }
     }
     if (waiting.empty()) {

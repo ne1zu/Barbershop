@@ -7,7 +7,11 @@ const int CANCEL_LIMIT_HOURS = 2;
 const int ARRIVAL_EARLY_MINUTES = 15;
 const int MIN_PASSWORD_LENGTH = 6;
 const char* const DEFAULT_CLIENT_CODE = "client123";
-const size_t PASSWORD_HASH_LENGTH = 64;
+const size_t LEGACY_HASH_LENGTH = 64;
+const size_t SALT_BYTES = 16;
+const size_t DERIVED_KEY_BYTES = 32;
+const int PASSWORD_HASH_ITERATIONS = 20000;
+const char PASSWORD_HASH_SEPARATOR = '$';
 
 const int DEFAULT_WORK_START = 10 * 60;
 const int DEFAULT_WORK_END = 20 * 60;
