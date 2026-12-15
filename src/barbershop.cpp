@@ -534,15 +534,15 @@ void Barbershop::changeStatus(std::shared_ptr<Appointment> appointment, Appointm
     }
 
     DateTime now = DateTime::now();
-    if (newStatus == AppointmentStatus::Cancelled) {
-        checkClientTimeLimit(actor, *appointment, "отмена");
-        appointment->getClient()->registerCancel();
-    }
-    else if (newStatus == AppointmentStatus::Arrived) {
+    if (newStatus == AppointmentStatus::Arrived) {
         if (appointment->getStart().toMinutes() - now.toMinutes() > ARRIVAL_EARLY_MINUTES) {
             throw InvalidOperationException("отметка «Пришёл»",
                 std::format("это можно сделать не раньше чем за {} минут до начала", ARRIVAL_EARLY_MINUTES));
         }
+    }
+    else if (newStatus == AppointmentStatus::Cancelled) {
+        checkClientTimeLimit(actor, *appointment, "отмена");
+        appointment->getClient()->registerCancel();
     }
     else if (newStatus == AppointmentStatus::NoShow) {
         if (appointment->getStart() > now) {
