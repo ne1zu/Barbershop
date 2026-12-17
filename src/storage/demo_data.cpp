@@ -74,15 +74,16 @@ namespace {
 
     void finishVisit(Barbershop& shop, const std::shared_ptr<Administrator>& owner,
         const std::shared_ptr<Appointment>& appointment, Rng& rng) {
+        using enum AppointmentStatus;
         int roll = rng.next(100);
         if (roll < 7) {
-            shop.changeStatus(appointment, AppointmentStatus::NoShow, owner);
+            shop.changeStatus(appointment, NoShow, owner);
         }
         else if (roll < 13) {
-            shop.changeStatus(appointment, AppointmentStatus::Cancelled, owner);
+            shop.changeStatus(appointment, Cancelled, owner);
         }
         else {
-            shop.changeStatus(appointment, AppointmentStatus::Arrived, owner);
+            shop.changeStatus(appointment, Arrived, owner);
             const DateTime now = DateTime::now();
             const DateTime paidAt = appointment->getEnd().toMinutes() > now.toMinutes() ? now : appointment->getEnd();
             shop.pay(appointment, rng.next(100) < 60 ? PaymentMethod::Card : PaymentMethod::Cash, owner, paidAt);

@@ -335,7 +335,7 @@ void ScheduleGrid::updateDragTarget(const QPoint& position) {
         column = std::clamp((x - TIME_WIDTH) / columnWidthValue, 0, static_cast<int>(masterIds.size()) - 1);
     }
     const int duration = drag.appointment->getDuration();
-    const int slot = static_cast<int>(std::lround(static_cast<double>(contentY - drag.grabOffsetY) / ROW_HEIGHT));
+    const auto slot = static_cast<int>(std::lround(static_cast<double>(contentY - drag.grabOffsetY) / ROW_HEIGHT));
     int minute = startMinute + slot * GRID_STEP_MINUTES;
     minute = std::clamp(minute, startMinute, std::max(startMinute, endMinute - duration));
     drag.targetColumn = column;
@@ -350,12 +350,13 @@ bool ScheduleGrid::isDropAllowed() const {
     const DateTime start = day.withMinuteOfDay(drag.targetMinute);
     if (start < DateTime::now()) return false;
     if (!master->canPerform(*drag.appointment->getService()) || !master->worksAt(start, duration)) return false;
-    for (const Block& block : blocks) {
+    return std::ranges::none_of(blocks, [&](const Block& block) {
         const std::shared_ptr<Appointment>& other = block.appointment;
-        if (other.get() == drag.appointment.get() || other->getMaster().get() != master.get()) continue;
-        if (other->occupiesTime() && other->overlapsInterval(start, duration)) return false;
-    }
-    return true;
+        return other.get() != drag.appointment.get()
+            && other->getMaster().get() == master.get()
+            && other->occupiesTime()
+            && other->overlapsInterval(start, duration);
+        });
 }
 
 void ScheduleGrid::paintDragGhost(QPainter& painter) {
