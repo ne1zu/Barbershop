@@ -29,7 +29,7 @@ public:
         try {
             return QApplication::notify(receiver, event);
         }
-        catch (...) {
+        catch (const BarbershopException&) {
             if (shopPointer != nullptr) showError(activeWindow(), *shopPointer);
             return false;
         }

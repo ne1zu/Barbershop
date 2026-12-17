@@ -17,7 +17,7 @@
 #include "collection.h"
 #include "logger.h"
 
-class Barbershop { // NOSONAR: cohesive domain/UI class, splitting adds no value
+class Barbershop { 
 private:
     std::string name;
     std::string address;

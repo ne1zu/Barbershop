@@ -30,7 +30,7 @@ namespace actions {
     bool markNoShow(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
     bool cancel(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
     bool reschedule(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
-    bool move(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment,
+    bool move(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment,
         const std::shared_ptr<Master>& newMaster, const DateTime& newStart);
     bool pay(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
     bool remove(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment);
