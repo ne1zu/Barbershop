@@ -1,6 +1,6 @@
 #pragma once
 #include <string>
-#include "barbershop_exception.h"
+#include "exceptions/barbershop_exception.h"
 
 class InvalidOperationException : public BarbershopException {
 public:

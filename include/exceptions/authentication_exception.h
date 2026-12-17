@@ -1,5 +1,5 @@
 #pragma once
-#include "barbershop_exception.h"
+#include "exceptions/barbershop_exception.h"
 
 class AuthenticationException : public BarbershopException {
 public:
