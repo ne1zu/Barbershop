@@ -1,5 +1,7 @@
 #include "storage/report_writer.h"
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -103,15 +105,20 @@ namespace {
     using CsvRow = std::vector<std::string>;
 
     constexpr char CSV_SEPARATOR = ';';
-    constexpr std::string_view CSV_BOM = "\xEF\xBB\xBF";
+    // Метка порядка байтов UTF-8, чтобы русскоязычный Excel не путал кодировку.
+    constexpr std::array<std::byte, 3> CSV_BOM{ std::byte{ 0xEF }, std::byte{ 0xBB }, std::byte{ 0xBF } };
     constexpr std::string_view CSV_LINE_END = "\r\n";
 
     // Поле берётся в кавычки, если содержит «;», кавычку, перевод строки или табуляцию
-    // либо начинается или заканчивается пробелом; кавычки внутри удваиваются.
-    std::string csvEscape(const std::string& field) {
-        const bool needsQuotes = field.find_first_of(";\"\r\n\t") != std::string::npos
+    // либо начинается или заканчивается пробелом.
+    bool needsQuoting(std::string_view field) {
+        return field.find_first_of(";\"\r\n\t") != std::string_view::npos
             || (!field.empty() && (field.front() == ' ' || field.back() == ' '));
-        if (!needsQuotes) return field;
+    }
+
+    // Кавычки внутри поля удваиваются.
+    std::string csvEscape(const std::string& field) {
+        if (!needsQuoting(field)) return field;
         std::string result = "\"";
         for (const char symbol : field) {
             if (symbol == '"') result += '"';
@@ -121,10 +128,23 @@ namespace {
         return result;
     }
 
+    bool startsLikeFormula(char first) {
+        switch (first) {
+        case '=':
+        case '+':
+        case '-':
+        case '@':
+        case '\t':
+        case '\r':
+            return true;
+        default:
+            return false;
+        }
+    }
+
     // Текст не должен выполняться в Excel как формула, а телефон «+375…» не должен стать числом.
     std::string csvText(const std::string& text) {
-        constexpr std::string_view dangerous = "=+-@\t\r";
-        if (!text.empty() && dangerous.find(text.front()) != std::string_view::npos) return "\t" + text;
+        if (!text.empty() && startsLikeFormula(text.front())) return "\t" + text;
         return text;
     }
 
@@ -135,7 +155,7 @@ namespace {
         return result;
     }
 
-    std::filesystem::path utf8Path(const std::string& name) {
+    std::filesystem::path utf8Path(std::string_view name) {
         return std::filesystem::path(std::u8string(name.begin(), name.end()));
     }
 
@@ -147,7 +167,7 @@ namespace {
 
         std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
         if (!file) throw FileOpenException(name, "запись");
-        file << CSV_BOM;
+        for (const std::byte value : CSV_BOM) file.put(static_cast<char>(value));
         for (const CsvRow& row : rows) {
             for (std::size_t i = 0; i < row.size(); ++i) {
                 if (i != 0) file << CSV_SEPARATOR;

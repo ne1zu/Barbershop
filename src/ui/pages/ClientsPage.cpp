@@ -66,7 +66,7 @@ namespace {
         QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
         QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
 
-        const auto refreshOk = [&]() {
+        const auto refreshOk = [ok, visitsEdit, reasonEdit, &client]() {
             ok->setEnabled(visitsEdit->value() != client.getVisitsCount()
                 && reasonEdit->text().trimmed().length() >= MIN_VISITS_REASON_LENGTH);
         };

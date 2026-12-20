@@ -5,6 +5,7 @@
 #include "exceptions/exceptions.h"
 #include <format>
 #include <algorithm>
+#include <cstddef>
 #include <cmath>
 
 namespace {
@@ -31,8 +32,9 @@ namespace {
 
     // Длина в символах, а не в байтах: кириллица в UTF-8 занимает по два байта.
     int symbolCount(const std::string& text) {
-        return static_cast<int>(std::ranges::count_if(text,
-            [](char symbol) { return (static_cast<unsigned char>(symbol) & 0xC0) != 0x80; }));
+        return static_cast<int>(std::ranges::count_if(text, [](char symbol) {
+            return (static_cast<std::byte>(symbol) & std::byte{ 0xC0 }) != std::byte{ 0x80 };
+        }));
     }
 
     std::string requireVisitsReason(std::string_view reason) {

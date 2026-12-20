@@ -322,7 +322,7 @@ void BookingPanel::populateSmartTimes() {
     const QString keep = timeCombo->count() > 0 ? timeCombo->currentText() : QString();
     int from = DEFAULT_WORK_START;
     int to = DEFAULT_WORK_END;
-    if (shop().getMasters().getCount() > 0) {
+    if (!shop().getMasters().isEmpty()) {
         from = 24 * 60;
         to = 0;
         for (const auto& master : shop().getMasters()) {
