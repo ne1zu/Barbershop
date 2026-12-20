@@ -226,7 +226,7 @@ bool cancel(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appoin
     return changeStatus(ctx, parent, appointment, AppointmentStatus::Cancelled);
 }
 
-bool move(const AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment,
+bool move(AppContext* ctx, QWidget* parent, const std::shared_ptr<Appointment>& appointment,
     const std::shared_ptr<Master>& newMaster, const DateTime& newStart) {
     Barbershop& shop = ctx->shop();
     try {

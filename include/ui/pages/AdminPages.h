@@ -1,6 +1,8 @@
 #pragma once
 #include "ui/pages/PageBase.h"
 
+class QDateEdit;
+class QFrame;
 class QLabel;
 class QPushButton;
 class QTableWidget;
@@ -73,7 +75,15 @@ class DataPage : public PageBase {
     Q_OBJECT
 
 private :
+    enum class CsvReport { CashRegister, MasterKpi };
+
+    QDateEdit* fromEdit;
+    QDateEdit* toEdit;
+
+    QFrame* buildCsvCard();
+    QString askCsvPath(CsvReport report);
     void onReport();
+    void exportCsv(CsvReport report);
 
 public:
     explicit DataPage(AppContext* contextValue, QWidget* parent = nullptr);

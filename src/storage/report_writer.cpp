@@ -1,8 +1,14 @@
 #include "storage/report_writer.h"
+#include <algorithm>
+#include <filesystem>
 #include <format>
 #include <fstream>
 #include <iomanip>
+#include <memory>
 #include <sstream>
+#include <string_view>
+#include <system_error>
+#include <vector>
 #include "controllers/predicates.h"
 #include "controllers/statistics.h"
 #include "common/utils.h"
@@ -93,6 +99,134 @@ namespace {
         list.print(os);
         os << "\n";
     }
+
+    using CsvRow = std::vector<std::string>;
+
+    constexpr char CSV_SEPARATOR = ';';
+    constexpr std::string_view CSV_BOM = "\xEF\xBB\xBF";
+    constexpr std::string_view CSV_LINE_END = "\r\n";
+
+    // Поле берётся в кавычки, если содержит «;», кавычку, перевод строки или табуляцию
+    // либо начинается или заканчивается пробелом; кавычки внутри удваиваются.
+    std::string csvEscape(const std::string& field) {
+        const bool needsQuotes = field.find_first_of(";\"\r\n\t") != std::string::npos
+            || (!field.empty() && (field.front() == ' ' || field.back() == ' '));
+        if (!needsQuotes) return field;
+        std::string result = "\"";
+        for (const char symbol : field) {
+            if (symbol == '"') result += '"';
+            result += symbol;
+        }
+        result += '"';
+        return result;
+    }
+
+    // Текст не должен выполняться в Excel как формула, а телефон «+375…» не должен стать числом.
+    std::string csvText(const std::string& text) {
+        constexpr std::string_view dangerous = "=+-@\t\r";
+        if (!text.empty() && dangerous.find(text.front()) != std::string_view::npos) return "\t" + text;
+        return text;
+    }
+
+    // Русскоязычный Excel ожидает десятичную запятую.
+    std::string csvNumber(double value, int digits = 2) {
+        std::string result = std::format("{:.{}f}", value, digits);
+        std::ranges::replace(result, '.', ',');
+        return result;
+    }
+
+    std::filesystem::path utf8Path(const std::string& name) {
+        return std::filesystem::path(std::u8string(name.begin(), name.end()));
+    }
+
+    // Сначала пишем во временный файл, чтобы сбой не испортил уже существующий отчёт.
+    void writeCsvFile(const std::string& name, const std::vector<CsvRow>& rows) {
+        const std::filesystem::path target = utf8Path(name);
+        std::filesystem::path temporary = target;
+        temporary += ".tmp";
+
+        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
+        if (!file) throw FileOpenException(name, "запись");
+        file << CSV_BOM;
+        for (const CsvRow& row : rows) {
+            for (std::size_t i = 0; i < row.size(); ++i) {
+                if (i != 0) file << CSV_SEPARATOR;
+                file << csvEscape(row[i]);
+            }
+            file << CSV_LINE_END;
+        }
+        file.close();
+
+        std::error_code error;
+        if (file) std::filesystem::rename(temporary, target, error);
+        if (!file || error) {
+            std::error_code ignored;
+            std::filesystem::remove(temporary, ignored);
+            throw FileIOException(name, "запись; возможно, файл открыт в Excel");
+        }
+    }
+
+    std::vector<std::shared_ptr<Payment>> paymentsInPeriod(const Barbershop& shop, const DateTime& from,
+        const DateTime& to) {
+        if (from.dayNumber() > to.dayNumber()) {
+            throw InvalidDataException("период", "дата начала позже даты окончания");
+        }
+        std::vector<std::shared_ptr<Payment>> result;
+        for (const auto& payment : shop.getPayments()) {
+            const long long day = payment->getPaidAt().dayNumber();
+            if (day >= from.dayNumber() && day <= to.dayNumber()) result.push_back(payment);
+        }
+        std::ranges::stable_sort(result, [](const auto& first, const auto& second) {
+            return first->getPaidAt() < second->getPaidAt();
+        });
+        return result;
+    }
+
+    struct CashTotals {
+        double full = 0.0;
+        double discount = 0.0;
+        double cash = 0.0;
+        double card = 0.0;
+    };
+
+    CsvRow cashRegisterRow(const Payment& payment, CashTotals& totals) {
+        const std::shared_ptr<Appointment> appointment = payment.getAppointment();
+        const double amount = payment.getAmount();
+        const double full = appointment->getPrice();
+        const double discount = roundMoney(full - amount);
+        const bool byCash = payment.getMethod() == PaymentMethod::Cash;
+
+        totals.full += full;
+        totals.discount += discount;
+        if (byCash) totals.cash += amount;
+        else totals.card += amount;
+
+        return { std::to_string(payment.getId()), payment.getPaidAt().dateString(), payment.getPaidAt().timeString(),
+            std::to_string(appointment->getId()), csvText(appointment->getClient()->getName()),
+            csvText(appointment->getClient()->getPhone()), csvText(appointment->getMaster()->getName()),
+            csvText(appointment->getService()->getName()), csvNumber(full),
+            std::to_string(payment.getDiscountPercent()), csvNumber(discount), csvNumber(byCash ? amount : 0.0),
+            csvNumber(byCash ? 0.0 : amount), csvNumber(amount) };
+    }
+
+    struct MasterTotals {
+        double revenue = 0.0;
+        int visits = 0;
+    };
+
+    MasterTotals masterTotals(const std::vector<std::shared_ptr<Payment>>& payments, const Master& master) {
+        MasterTotals totals;
+        for (const auto& payment : payments) {
+            if (!(*payment->getAppointment()->getMaster() == master)) continue;
+            totals.revenue += payment->getAmount();
+            ++totals.visits;
+        }
+        return totals;
+    }
+
+    double averageCheck(const MasterTotals& totals) {
+        return totals.visits > 0 ? totals.revenue / totals.visits : 0.0;
+    }
 }
 
 ReportWriter::ReportWriter(const std::string& filenameValue) : filename(filenameValue) {}
@@ -123,4 +257,33 @@ void ReportWriter::writeReceipt(const Payment& payment) const {
     file << payment;
     file.close();
     if (!file) throw FileIOException(filename, "запись");
+}
+
+
+void ReportWriter::writeCashRegisterCsv(const Barbershop& shop, const DateTime& from, const DateTime& to) const {
+    std::vector<CsvRow> rows{ { "№ платежа", "Дата", "Время", "№ записи", "Клиент", "Телефон", "Мастер", "Услуга",
+        "Цена без скидки", "Скидка, %", "Сумма скидки", "Наличные", "Карта", "Итого" } };
+
+    CashTotals totals;
+    for (const auto& payment : paymentsInPeriod(shop, from, to)) rows.push_back(cashRegisterRow(*payment, totals));
+    rows.push_back({ "ИТОГО", "", "", "", "", "", "", "", csvNumber(totals.full), "", csvNumber(totals.discount),
+        csvNumber(totals.cash), csvNumber(totals.card), csvNumber(totals.cash + totals.card) });
+    writeCsvFile(filename, rows);
+}
+
+void ReportWriter::writeMasterKpiCsv(const Barbershop& shop, const DateTime& from, const DateTime& to) const {
+    const auto payments = paymentsInPeriod(shop, from, to);
+    std::vector<CsvRow> rows{ { "Мастер", "Выручка", "Средний чек", "Рейтинг (за всё время)", "Оплаченных визитов" } };
+
+    MasterTotals overall;
+    for (const auto& master : shop.getMasters()) {
+        const MasterTotals totals = masterTotals(payments, *master);
+        overall.revenue += totals.revenue;
+        overall.visits += totals.visits;
+        rows.push_back({ csvText(master->getName()), csvNumber(totals.revenue), csvNumber(averageCheck(totals)),
+            master->getRating() > 0.0 ? csvNumber(master->getRating(), 1) : "", std::to_string(totals.visits) });
+    }
+    rows.push_back({ "ИТОГО", csvNumber(overall.revenue), csvNumber(averageCheck(overall)), "",
+        std::to_string(overall.visits) });
+    writeCsvFile(filename, rows);
 }

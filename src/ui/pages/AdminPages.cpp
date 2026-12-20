@@ -1,6 +1,13 @@
 #include "ui/pages/AdminPages.h"
 #include "ui/app/QtOwnership.h"
+#include <QDate>
+#include <QDateEdit>
+#include <QDesktopServices>
 #include <QDir>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QStandardPaths>
+#include <QUrl>
 #include <QFrame>
 #include <QGridLayout>
 #include <QHeaderView>
@@ -369,6 +376,8 @@ DataPage::DataPage(AppContext* contextValue, QWidget* parent) : PageBase(context
     reportBox->addWidget(reportButton);
 
     grid->addWidget(reportCard, 0, 0);
+    grid->addWidget(buildCsvCard(), 0, 1);
+    grid->setColumnStretch(0, 1);
     grid->setColumnStretch(1, 1);
     root->addLayout(grid);
     QLabel* where = makeLabel(QString::fromUtf8("Папка с файлами: ") + folder, "mutedSmall");
@@ -377,6 +386,85 @@ DataPage::DataPage(AppContext* contextValue, QWidget* parent) : PageBase(context
     root->addStretch(1);
 
     connect(reportButton, &QPushButton::clicked, this, &DataPage::onReport);
+}
+
+QFrame* DataPage::buildCsvCard() {
+    QFrame* card = makeCard();
+    auto* box = new QVBoxLayout(card);
+    box->setContentsMargins(22, 20, 22, 20);
+    box->setSpacing(10);
+    box->addWidget(makeLabel(QString::fromUtf8("Отчёты для Excel (CSV)"), "sectionTitle"));
+
+    const QDate today = QDate::currentDate();
+    fromEdit = makeQt<QDateEdit>(QDate(today.year(), today.month(), 1));
+    toEdit = makeQt<QDateEdit>(today);
+    for (QDateEdit* edit : { fromEdit, toEdit }) {
+        edit->setCalendarPopup(true);
+        edit->setDisplayFormat("dd.MM.yyyy");
+        edit->setDateRange(QDate(2000, 1, 1), QDate(2100, 12, 31));
+    }
+    auto* period = makeQt<QHBoxLayout>();
+    period->setSpacing(10);
+    period->addWidget(makeLabel(QString::fromUtf8("С"), "fieldLabel"));
+    period->addWidget(fromEdit, 1);
+    period->addWidget(makeLabel(QString::fromUtf8("ПО"), "fieldLabel"));
+    period->addWidget(toEdit, 1);
+    box->addLayout(period);
+
+    QPushButton* cashButton = makeButton(QString::fromUtf8("Реестр кассовых операций"), "primary");
+    QPushButton* kpiButton = makeButton(QString::fromUtf8("KPI мастеров"), "ghost");
+    box->addWidget(cashButton);
+    box->addWidget(kpiButton);
+    box->addStretch(1);
+
+    connect(cashButton, &QPushButton::clicked, this, [this]() { exportCsv(CsvReport::CashRegister); });
+    connect(kpiButton, &QPushButton::clicked, this, [this]() { exportCsv(CsvReport::MasterKpi); });
+    return card;
+}
+
+QString DataPage::askCsvPath(CsvReport report) {
+    const QString prefix = report == CsvReport::CashRegister ? "cash_register" : "masters_kpi";
+    const QString name = QString("%1_%2_%3.csv").arg(prefix, fromEdit->date().toString("yyyy-MM-dd"),
+        toEdit->date().toString("yyyy-MM-dd"));
+    const QDir folder(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
+    QString path = QFileDialog::getSaveFileName(this, QString::fromUtf8("Сохранить отчёт"),
+        folder.filePath(name), QString::fromUtf8("CSV для Excel (*.csv)"));
+    if (path.isEmpty() || path.endsWith(".csv", Qt::CaseInsensitive)) return path;
+
+    // Диалог не спрашивал о перезаписи файла, к имени которого мы сами добавили расширение.
+    path += ".csv";
+    const bool replace = !QFileInfo::exists(path) || askConfirm(this, QString::fromUtf8("Замена файла"),
+        QString::fromUtf8("Файл %1 уже существует. Заменить?").arg(QDir::toNativeSeparators(path)));
+    return replace ? path : QString();
+}
+
+void DataPage::exportCsv(CsvReport report) {
+    if (fromEdit->date() > toEdit->date()) {
+        showWarning(this, QString::fromUtf8("Неверный период"),
+            QString::fromUtf8("Дата начала не может быть позже даты окончания."));
+        return;
+    }
+    const QString path = askCsvPath(report);
+    if (path.isEmpty()) return;
+
+    try {
+        const ReportWriter writer(ss(path));
+        const DateTime from = toDateTime(fromEdit->date(), 0);
+        const DateTime to = toDateTime(toEdit->date(), 0);
+        if (report == CsvReport::CashRegister) writer.writeCashRegisterCsv(shop(), from, to);
+        else writer.writeMasterKpiCsv(shop(), from, to);
+        shop().log("EXPORT", "CSV report saved to " + ss(path));
+    }
+    catch (const BarbershopException&) {
+        showError(this, shop());
+        return;
+    }
+
+    if (!QDesktopServices::openUrl(QUrl::fromLocalFile(path))) {
+        showInfo(this, QString::fromUtf8("Отчёт сохранён"),
+            QString::fromUtf8("Файл записан, но открыть его автоматически не удалось:\n%1")
+                .arg(QDir::toNativeSeparators(path)));
+    }
 }
 
 QString DataPage::title() const { return QString::fromUtf8("Данные и отчёты"); }

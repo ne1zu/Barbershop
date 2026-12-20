@@ -57,7 +57,8 @@ LoginDialog::LoginDialog(Barbershop& shopValue, QWidget* parent)
     about->setWordWrap(true);
     heroLayout->addWidget(about);
     heroLayout->addStretch(1);
-       root->addWidget(hero);
+   
+    root->addWidget(hero);
 
     auto* right = makeQt<QWidget>();
     auto* rightLayout = new QVBoxLayout(right);
