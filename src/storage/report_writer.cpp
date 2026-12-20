@@ -167,7 +167,7 @@ namespace {
 
         std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
         if (!file) throw FileOpenException(name, "запись");
-        for (const std::byte value : CSV_BOM) file.put(static_cast<char>(value));
+        for (const std::byte value : CSV_BOM) file.put(std::to_integer<char>(value));
         for (const CsvRow& row : rows) {
             for (std::size_t i = 0; i < row.size(); ++i) {
                 if (i != 0) file << CSV_SEPARATOR;
