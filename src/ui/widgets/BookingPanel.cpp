@@ -181,7 +181,20 @@ QWidget* BookingPanel::buildSmartTab() {
     form->addWidget(smartService, 1, 0);
     form->addWidget(smartMaster, 1, 1);
     form->addWidget(daysSpin, 1, 2);
-    form->addWidget(timeCombo, 1, 3);
+    // Стиль приложения не рисует стрелку у списка, поэтому рядом отдельная кнопка, открывающая список.
+    QWidget* timeBox = makeQt<QWidget>();
+    auto* timeLayout = new QHBoxLayout(timeBox);
+    timeLayout->setContentsMargins(0, 0, 0, 0);
+    timeLayout->setSpacing(6);
+    QPushButton* timeButton = makeButton(QString::fromUtf8("▾"), "ghost");
+    timeButton->setFixedWidth(46);
+    timeButton->setStyleSheet("padding: 0px;");
+    timeButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    timeButton->setToolTip(QString::fromUtf8("Выбрать время из списка"));
+    timeLayout->addWidget(timeCombo, 1);
+    timeLayout->addWidget(timeButton);
+    connect(timeButton, &QPushButton::clicked, timeCombo, &QComboBox::showPopup);
+    form->addWidget(timeBox, 1, 3);
     form->setColumnStretch(0, 3);
     form->setColumnStretch(1, 3);
     form->setColumnStretch(2, 1);
