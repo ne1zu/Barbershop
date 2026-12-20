@@ -1,5 +1,6 @@
 #include "ui/widgets/BookingPanel.h"
 #include "ui/app/QtOwnership.h"
+#include <algorithm>
 #include <QButtonGroup>
 #include <QComboBox>
 #include <QCompleter>
@@ -9,6 +10,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QTime>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScrollArea>
@@ -22,6 +24,17 @@
 #include "common/utils.h"
 
 namespace {
+    // «Любое» или время ЧЧ:ММ: из списка или вписанное вручную, с любыми минутами.
+    int parseDesiredMinute(const QString& text) {
+        const QString value = text.trimmed();
+        if (value.isEmpty() || value == QString::fromUtf8("Любое")) return -1;
+        const QTime time = QTime::fromString(QString(value).replace('.', ':'), "H:mm");
+        if (!time.isValid()) {
+            throw InvalidDataException("желаемое время", "введите время в формате ЧЧ:ММ или выберите «Любое»");
+        }
+        return time.hour() * 60 + time.minute();
+    }
+
     struct TabShell {
         QWidget* page;
         QVBoxLayout* layout;
@@ -154,11 +167,13 @@ QWidget* BookingPanel::buildSmartTab() {
     daysSpin->setRange(1, MAX_SEARCH_DAYS);
     daysSpin->setValue(7);
     daysSpin->setSuffix(QString::fromUtf8(" дн."));
-    hourSpin = makeQt<QSpinBox>();
-    hourSpin->setRange(-1, 23);
-    hourSpin->setValue(-1);
-    hourSpin->setSpecialValueText(QString::fromUtf8("Любое"));
-    hourSpin->setSuffix(":00");
+    timeCombo = makeQt<QComboBox>();
+    timeCombo->setMaxVisibleItems(12);
+    timeCombo->setEditable(true);
+    timeCombo->setInsertPolicy(QComboBox::NoInsert);
+    timeCombo->lineEdit()->setMaxLength(8);
+    timeCombo->lineEdit()->setPlaceholderText(QString::fromUtf8("ЧЧ:ММ"));
+    populateSmartTimes();
     form->addWidget(makeLabel(QString::fromUtf8("УСЛУГА"), "fieldLabel"), 0, 0);
     form->addWidget(makeLabel(QString::fromUtf8("МАСТЕР"), "fieldLabel"), 0, 1);
     form->addWidget(makeLabel(QString::fromUtf8("ИСКАТЬ ВПЕРЁД"), "fieldLabel"), 0, 2);
@@ -166,7 +181,7 @@ QWidget* BookingPanel::buildSmartTab() {
     form->addWidget(smartService, 1, 0);
     form->addWidget(smartMaster, 1, 1);
     form->addWidget(daysSpin, 1, 2);
-    form->addWidget(hourSpin, 1, 3);
+    form->addWidget(timeCombo, 1, 3);
     form->setColumnStretch(0, 3);
     form->setColumnStretch(1, 3);
     form->setColumnStretch(2, 1);
@@ -289,6 +304,29 @@ void BookingPanel::populateSmartMasters() {
     if (context->isMaster() && smartMaster->count() > 1) smartMaster->setCurrentIndex(1);
 }
 
+// Желаемое время: «Любое» и все начала слотов с шагом сетки в пределах рабочих часов мастеров.
+void BookingPanel::populateSmartTimes() {
+    const QString keep = timeCombo->count() > 0 ? timeCombo->currentText() : QString();
+    int from = DEFAULT_WORK_START;
+    int to = DEFAULT_WORK_END;
+    if (shop().getMasters().getCount() > 0) {
+        from = 24 * 60;
+        to = 0;
+        for (const auto& master : shop().getMasters()) {
+            from = std::min(from, master->getWorkStart());
+            to = std::max(to, master->getWorkEnd());
+        }
+    }
+    timeCombo->clear();
+    timeCombo->addItem(QString::fromUtf8("Любое"), -1);
+    for (int minute = from; minute < to; minute += GRID_STEP_MINUTES) {
+        timeCombo->addItem(formatClock(minute), minute);
+    }
+    const int index = timeCombo->findText(keep);
+    if (index >= 0 || keep.isEmpty()) timeCombo->setCurrentIndex(std::max(index, 0));
+    else timeCombo->setEditText(keep);
+}
+
 void BookingPanel::syncSmartWithManual() {
     std::shared_ptr<Master> manual = currentMaster();
     std::shared_ptr<Service> manualService = currentService();
@@ -312,6 +350,7 @@ void BookingPanel::refresh() {
     populateManualServices();
     populateSmartServices();
     populateSmartMasters();
+    populateSmartTimes();
     updating = false;
 
     bool banned = !staffMode && context->client() && context->client()->isBanned();
@@ -511,7 +550,7 @@ void BookingPanel::onFind() {
         request.master = masterId < 0 ? nullptr : findMasterById(shop(), masterId);
         request.firstDay = DateTime::now();
         request.days = daysSpin->value();
-        request.preferredMinute = hourSpin->value() < 0 ? -1 : hourSpin->value() * 60;
+        request.preferredMinute = parseDesiredMinute(timeCombo->currentText());
         options = suggestSlots(shop(), request);
         primaryCount = static_cast<int>(options.size());
         if (request.master && !context->isMaster()) {

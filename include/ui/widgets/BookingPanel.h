@@ -47,7 +47,7 @@ private:
     QComboBox* smartService;
     QComboBox* smartMaster;
     QSpinBox* daysSpin;
-    QSpinBox* hourSpin;
+    QComboBox* timeCombo;
     QVBoxLayout* resultsLayout;
     QButtonGroup* optionGroup;
     std::vector<SlotOption> options;
@@ -64,6 +64,7 @@ private:
     void populateManualServices();
     void populateSmartServices();
     void populateSmartMasters();
+    void populateSmartTimes();
     void syncSmartWithManual();
     void updateSlots();
     void clearSlots();

@@ -27,6 +27,7 @@ public:
     void setPosition(std::string_view positionValue);
 
     bool checkPassword(std::string_view password) const;
+    bool isOwner() const;
 
     bool operator==(const Administrator& other) const;
 

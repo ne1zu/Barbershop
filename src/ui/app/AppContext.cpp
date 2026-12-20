@@ -25,6 +25,10 @@ Role AppContext::role() const { return currentRole; }
 bool AppContext::isClient() const { return currentRole == Role::Client; }
 bool AppContext::isMaster() const { return currentRole == Role::Master; }
 bool AppContext::isAdmin() const { return currentRole == Role::Admin; }
+bool AppContext::isOwner() const {
+    const std::shared_ptr<Administrator> administrator = admin();
+    return administrator && administrator->isOwner();
+}
 bool AppContext::isStaff() const { return currentRole != Role::Client; }
 
 std::shared_ptr<Client> AppContext::client() const { return std::dynamic_pointer_cast<Client>(currentUser); }

@@ -28,6 +28,7 @@ public:
     bool isMaster() const;
     bool isAdmin() const;
     bool isStaff() const;
+    bool isOwner() const;
 
     std::shared_ptr<Client> client() const;
     std::shared_ptr<Master> master() const;

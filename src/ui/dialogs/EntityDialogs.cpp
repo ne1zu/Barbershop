@@ -196,11 +196,6 @@ void ServiceDialog::accept() {
             shop += service;
         }
         else {
-            if (!askConfirm(this, QString::fromUtf8("Изменение услуги"),
-                QString::fromUtf8("Вы точно хотите сохранить изменения услуги «%1»?").arg(qs(editing->getName())),
-                QString::fromUtf8("Да, сохранить"))) {
-                return;
-            }
             Service trial(*editing);
             trial.setName(ss(nameEdit->text().trimmed()));
             trial.setPrice(priceSpin->value());
@@ -209,6 +204,16 @@ void ServiceDialog::accept() {
                 if (other.get() != editing.get() && *other == trial) {
                     throw DuplicateObjectException("Услуга", trial.getName());
                 }
+            }
+            QString question = QString::fromUtf8("Вы точно хотите сохранить изменения услуги «%1»?")
+                .arg(qs(editing->getName()));
+            if (const int keepOld = shop.countUpcomingWithOldTerms(trial); keepOld > 0) {
+                question += QString::fromUtf8("\n\nПредстоящих записей на эту услугу: %1. У них останутся прежние "
+                    "длительность и цена, новые условия получат только новые записи.").arg(keepOld);
+            }
+            if (!askConfirm(this, QString::fromUtf8("Изменение услуги"), question,
+                QString::fromUtf8("Да, сохранить"))) {
+                return;
             }
             std::string oldName = editing->getName();
             editing->setName(trial.getName());
@@ -291,9 +296,14 @@ OfferDialog::OfferDialog(AppContext* contextValue, const std::shared_ptr<Master>
 void OfferDialog::accept() {
     try {
         std::shared_ptr<Service> service = findServiceById(context->shop(), serviceCombo->currentData().toInt());
-        if (!askConfirm(this, QString::fromUtf8("Услуга мастера"),
-            QString::fromUtf8("Вы точно хотите сохранить услугу «%1» для мастера «%2»?")
-                .arg(qs(service->getName()), qs(master->getName())), QString::fromUtf8("Да, сохранить"))) {
+        QString question = QString::fromUtf8("Вы точно хотите сохранить услугу «%1» для мастера «%2»?")
+            .arg(qs(service->getName()), qs(master->getName()));
+        if (const int keepOld = context->shop().countUpcomingWithOldTerms(*master, *service, priceSpin->value(),
+            durationSpin->value()); keepOld > 0) {
+            question += QString::fromUtf8("\n\nПредстоящих записей этого мастера на услугу: %1. У них останутся "
+                "прежние длительность и цена, новые условия получат только новые записи.").arg(keepOld);
+        }
+        if (!askConfirm(this, QString::fromUtf8("Услуга мастера"), question, QString::fromUtf8("Да, сохранить"))) {
             return;
         }
         context->shop().setOffer(master, service, priceSpin->value(), durationSpin->value(), context->user());

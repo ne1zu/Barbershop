@@ -57,8 +57,10 @@ bool Administrator::operator==(const Administrator& other) const { return login 
 
 std::string Administrator::getEntityType() const { return "Administrator"; }
 
+bool Administrator::isOwner() const { return position == OWNER_POSITION; }
+
 std::string Administrator::classify() const {
-    return position == "Владелец" ? "Owner" : "Manager";
+    return isOwner() ? "Owner" : "Manager";
 }
 
 void Administrator::printInfo(std::ostream& os) const {

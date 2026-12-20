@@ -17,6 +17,10 @@ const int DEFAULT_WORK_START = 10 * 60;
 const int DEFAULT_WORK_END = 20 * 60;
 const int DEFAULT_DAY_OFF = 6;
 
+const int MAX_MANUAL_VISITS = 1000;
+const int MIN_VISITS_REASON_LENGTH = 5;
+const char* const OWNER_POSITION = "Владелец";
+
 const int BRONZE_VISITS = 5;
 const int SILVER_VISITS = 10;
 const int GOLD_VISITS = 20;

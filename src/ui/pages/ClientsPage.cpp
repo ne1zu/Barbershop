@@ -2,9 +2,12 @@
 #include "ui/app/QtOwnership.h"
 #include <format>
 #include <array>
+#include <optional>
 #include <set>
 #include <QAction>
 #include <QComboBox>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QInputDialog>
@@ -14,6 +17,7 @@
 #include <QMenu>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QSpinBox>
 #include <QSizePolicy>
 #include <QTableWidget>
 #include <QVBoxLayout>
@@ -21,6 +25,59 @@
 #include "ui/dialogs/EntityDialogs.h"
 #include "ui/utils/UiUtils.h"
 #include "common/config.h"
+
+namespace {
+    struct VisitsChange {
+        int visits;
+        std::string reason;
+    };
+
+    // Один диалог вместо двух: новое число и причина. «Применить» доступно только при реальном изменении и причине.
+    std::optional<VisitsChange> askVisitsChange(QWidget* parent, const Client& client) {
+        QDialog dialog(parent);
+        dialog.setWindowTitle(QString::fromUtf8("Изменение числа визитов"));
+        dialog.setMinimumWidth(460);
+        auto* root = new QVBoxLayout(&dialog);
+        root->setContentsMargins(26, 24, 26, 22);
+        root->setSpacing(12);
+        root->addWidget(makeLabel(QString::fromUtf8("Число визитов"), "loginTitle"));
+        QLabel* hint = makeLabel(QString::fromUtf8("Клиент: %1. Число визитов определяет уровень и скидку, "
+            "поэтому изменение фиксируется в заметках клиента и в журнале.").arg(qs(client.getName())), "muted");
+        hint->setWordWrap(true);
+        root->addWidget(hint);
+
+        auto* visitsEdit = makeQt<QSpinBox>();
+        visitsEdit->setRange(0, MAX_MANUAL_VISITS);
+        visitsEdit->setValue(client.getVisitsCount());
+        auto* reasonEdit = makeQt<QLineEdit>();
+        reasonEdit->setMaxLength(120);
+        reasonEdit->setPlaceholderText(QString::fromUtf8("Причина, например «перенос из старой базы»"));
+        root->addWidget(makeLabel(QString::fromUtf8("НОВОЕ ЧИСЛО ВИЗИТОВ"), "fieldLabel"));
+        root->addWidget(visitsEdit);
+        root->addWidget(makeLabel(QString::fromUtf8("ПРИЧИНА (ОБЯЗАТЕЛЬНО)"), "fieldLabel"));
+        root->addWidget(reasonEdit);
+
+        auto* buttons = makeQt<QDialogButtonBox>();
+        QPushButton* ok = makeButton(QString::fromUtf8("Далее"), "primary");
+        QPushButton* cancel = makeButton(QString::fromUtf8("Отмена"), "ghost");
+        buttons->addButton(ok, QDialogButtonBox::AcceptRole);
+        buttons->addButton(cancel, QDialogButtonBox::RejectRole);
+        root->addWidget(buttons);
+        QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+        QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+
+        const auto refreshOk = [&]() {
+            ok->setEnabled(visitsEdit->value() != client.getVisitsCount()
+                && reasonEdit->text().trimmed().length() >= MIN_VISITS_REASON_LENGTH);
+        };
+        QObject::connect(visitsEdit, &QSpinBox::valueChanged, &dialog, refreshOk);
+        QObject::connect(reasonEdit, &QLineEdit::textChanged, &dialog, refreshOk);
+        refreshOk();
+
+        if (dialog.exec() != QDialog::Accepted) return std::nullopt;
+        return VisitsChange{ visitsEdit->value(), ss(reasonEdit->text().trimmed()) };
+    }
+}
 
 ClientsPage::ClientsPage(AppContext* contextValue, QWidget* parent)
     : PageBase(contextValue, parent), searchEdit(makeQt<QLineEdit>()), filterCombo(makeQt<QComboBox>()) {
@@ -96,7 +153,7 @@ ClientsPage::ClientsPage(AppContext* contextValue, QWidget* parent)
     unbanAction = menu->addAction(QString::fromUtf8("Разблокировать клиента"));
     visitsAction = menu->addAction(QString::fromUtf8("Изменить число визитов…"));
     unbanAction->setVisible(false);
-    visitsAction->setVisible(ctx()->isAdmin());
+    visitsAction->setVisible(ctx()->isOwner());
     actionsButton->setMenu(menu);
     headLayout->addWidget(actionsButton);
     headLayout->addWidget(book);
@@ -395,20 +452,22 @@ void ClientsPage::onUnban() {
 
 void ClientsPage::onEditVisits() {
     std::shared_ptr<Client> client = selected();
-    if (!client || !ctx()->isAdmin()) return;
-    bool ok = false;
-    int visits = QInputDialog::getInt(this, QString::fromUtf8("Стаж клиента"),
-        QString::fromUtf8("Число визитов (определяет уровень и скидку клиента):"), client->getVisitsCount(), 0, 1000, 1, &ok);
-    if (!ok) return;
+    if (!client || !ctx()->isOwner()) return;
+    const std::optional<VisitsChange> change = askVisitsChange(this, *client);
+    if (!change) return;
+
+    Client preview(*client);
+    preview.setVisitsCount(change->visits);
     if (!askConfirm(this, QString::fromUtf8("Изменение числа визитов"),
-        QString::fromUtf8("Вы точно хотите изменить число визитов клиента «%1» с %2 на %3? Это изменит его скидку.")
-            .arg(qs(client->getName())).arg(client->getVisitsCount()).arg(visits),
+        QString::fromUtf8("Изменить число визитов клиента «%1» с %2 на %3?\nСкидка изменится с %4% на %5%.\n"
+            "Причина: %6")
+            .arg(qs(client->getName())).arg(client->getVisitsCount()).arg(change->visits)
+            .arg(client->getDiscountPercent()).arg(preview.getDiscountPercent()).arg(qs(change->reason)),
         QString::fromUtf8("Да, изменить"))) {
         return;
     }
     try {
-        client->setVisitsCount(visits);
-        shop().log("EDIT", std::format("Client '{}': visits set to {}", client->getName(), visits));
+        shop().changeClientVisits(client, change->visits, change->reason, ctx()->user());
         emit dataChanged();
         showDetails();
     }

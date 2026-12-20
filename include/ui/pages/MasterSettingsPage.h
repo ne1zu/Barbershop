@@ -5,7 +5,6 @@ class QComboBox;
 class QLabel;
 class QPushButton;
 class QTableWidget;
-class QTimeEdit;
 
 class MasterSettingsPage : public PageBase {
     Q_OBJECT
@@ -16,8 +15,8 @@ private:
     QTableWidget* offers;
     QPushButton* editButton;
     QPushButton* removeButton;
-    QTimeEdit* startEdit;
-    QTimeEdit* endEdit;
+    QComboBox* startCombo;
+    QComboBox* endCombo;
     QComboBox* dayOffCombo;
     bool loading = false;
 

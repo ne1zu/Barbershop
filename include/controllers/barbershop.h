@@ -110,6 +110,14 @@ public:
     void banClient(std::shared_ptr<Client> client, std::string_view reason, std::shared_ptr<Person> actor);
     void unbanClient(std::shared_ptr<Client> client, std::shared_ptr<Person> actor);
     void addClientNote(std::shared_ptr<Client> client, std::string_view text, std::shared_ptr<Person> actor);
+    // Ручная правка числа визитов: только владелец, обязательная причина, след остаётся в заметках и журнале.
+    // Сколько предстоящих активных записей на услугу сохранят прежние длительность или цену после её изменения.
+    int countUpcomingWithOldTerms(const Service& changed) const;
+    // То же для личных цены и длительности мастера (0 в качестве значения означает «авто»).
+    int countUpcomingWithOldTerms(const Master& master, const Service& service, double customPrice,
+        int customDuration) const;
+    void changeClientVisits(std::shared_ptr<Client> client, int visits, std::string_view reason,
+        std::shared_ptr<Person> actor);
 
     friend std::ostream& operator<<(std::ostream& os, const Barbershop& barbershop) { return barbershop.writeTo(os); }
     std::ostream& writeTo(std::ostream& os) const;

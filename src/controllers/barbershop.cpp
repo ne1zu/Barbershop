@@ -17,6 +17,44 @@ namespace {
         return dynamic_cast<const Administrator*>(actor.get()) != nullptr;
     }
 
+    bool isShopOwner(const std::shared_ptr<Person>& actor) {
+        const auto* administrator = dynamic_cast<const Administrator*>(actor.get());
+        return administrator != nullptr && administrator->isOwner();
+    }
+
+    std::string trimmed(std::string_view text) {
+        constexpr std::string_view spaces = " \t";
+        const std::size_t first = text.find_first_not_of(spaces);
+        if (first == std::string_view::npos) return {};
+        return std::string(text.substr(first, text.find_last_not_of(spaces) - first + 1));
+    }
+
+    // Длина в символах, а не в байтах: кириллица в UTF-8 занимает по два байта.
+    int symbolCount(const std::string& text) {
+        return static_cast<int>(std::ranges::count_if(text,
+            [](char symbol) { return (static_cast<unsigned char>(symbol) & 0xC0) != 0x80; }));
+    }
+
+    std::string requireVisitsReason(std::string_view reason) {
+        std::string result = trimmed(reason);
+        if (!isStorableText(result)) {
+            throw InvalidDataException("причина", "не должна содержать «|» и переводов строки");
+        }
+        if (symbolCount(result) < MIN_VISITS_REASON_LENGTH) {
+            throw InvalidDataException("причина", std::format("не короче {} символов", MIN_VISITS_REASON_LENGTH));
+        }
+        return result;
+    }
+
+    bool isUpcomingFor(const Appointment& item, const DateTime& now, int serviceId) {
+        return item.isActive() && item.getStart() > now && item.getService()->getId() == serviceId;
+    }
+
+    bool termsDiffer(const Appointment& item, int duration, double price) {
+        constexpr double priceTolerance = 0.005;
+        return duration != item.getDuration() || std::abs(price - item.getPrice()) > priceTolerance;
+    }
+
     bool isOwnerOf(const std::shared_ptr<Person>& actor, const Appointment& appointment) {
         const Person* owner = appointment.getClient().get();
         return actor.get() == owner;
@@ -640,6 +678,48 @@ void Barbershop::addClientNote(std::shared_ptr<Client> client, std::string_view 
     if (isBlank(text)) throw InvalidDataException("заметка", "не может быть пустым");
     client->addNote("[" + DateTime::now().dateString() + "] " + actor->getName() + ": " + std::string(text));
     log("NOTE", "Private note added to client '" + client->getName() + "' by " + actor->getName());
+}
+
+int Barbershop::countUpcomingWithOldTerms(const Service& changed) const {
+    const DateTime now = DateTime::now();
+    return static_cast<int>(std::ranges::count_if(appointments, [&](const std::shared_ptr<Appointment>& item) {
+        if (!isUpcomingFor(*item, now, changed.getId())) return false;
+        const std::shared_ptr<Master>& master = item->getMaster();
+        if (!master->findOffer(changed.getId())) return false;
+        return termsDiffer(*item, master->calculateDuration(changed), master->calculatePrice(changed));
+    }));
+}
+
+int Barbershop::countUpcomingWithOldTerms(const Master& master, const Service& service, double customPrice,
+    int customDuration) const {
+    const int newDuration = customDuration > 0 ? customDuration : service.getLength();
+    const double newPrice = customPrice > 0.0 ? customPrice : roundMoney(service.getPrice() * master.getPriceFactor());
+    const DateTime now = DateTime::now();
+    return static_cast<int>(std::ranges::count_if(appointments, [&](const std::shared_ptr<Appointment>& item) {
+        return item->getMaster()->getId() == master.getId() && isUpcomingFor(*item, now, service.getId())
+            && termsDiffer(*item, newDuration, newPrice);
+    }));
+}
+
+void Barbershop::changeClientVisits(std::shared_ptr<Client> client, int visits, std::string_view reason, // NOSONAR: changes shared objects, const would be misleading
+    std::shared_ptr<Person> actor) {
+    requireActor(actor);
+    if (!isShopOwner(actor)) throw AccessDeniedException("менять число визитов клиента (только владелец)");
+    if (!client) throw NullObjectException("Barbershop::changeClientVisits", "client");
+    if (visits < 0 || visits > MAX_MANUAL_VISITS) {
+        throw InvalidDataException("число визитов", std::format("от 0 до {}", MAX_MANUAL_VISITS));
+    }
+    const int previous = client->getVisitsCount();
+    if (visits == previous) {
+        throw InvalidOperationException("изменение визитов", std::format("число визитов уже равно {}", visits));
+    }
+    const std::string cleanReason = requireVisitsReason(reason);
+
+    client->setVisitsCount(visits);
+    const std::string record = std::format("число визитов изменено {} → {}. Причина: {}", previous, visits, cleanReason);
+    client->addNote("[" + DateTime::now().dateString() + "] " + actor->getName() + ": " + record);
+    log("VISITS", std::format("Client '{}': {} -> {} by {}, reason: {}", client->getName(), previous, visits,
+        actor->getName(), cleanReason));
 }
 
 void Barbershop::changeSchedule(std::shared_ptr<Master> master, int startMinute, int endMinute, int dayOff, // NOSONAR: changes shared objects, const would be misleading

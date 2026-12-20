@@ -8,7 +8,6 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QTableWidget>
-#include <QTimeEdit>
 #include <QVBoxLayout>
 #include "ui/dialogs/EntityDialogs.h"
 #include "ui/utils/UiUtils.h"
@@ -55,16 +54,20 @@ MasterSettingsPage::MasterSettingsPage(AppContext* contextValue, QWidget* parent
     grid->addWidget(makeLabel(QString::fromUtf8("НАЧАЛО"), "fieldLabel"), 1, 0);
     grid->addWidget(makeLabel(QString::fromUtf8("КОНЕЦ"), "fieldLabel"), 1, 1);
     grid->addWidget(makeLabel(QString::fromUtf8("ВЫХОДНОЙ"), "fieldLabel"), 1, 2);
-    startEdit = makeQt<QTimeEdit>();
-    startEdit->setDisplayFormat("HH:mm");
-    endEdit = makeQt<QTimeEdit>();
-    endEdit->setDisplayFormat("HH:mm");
+    // Список вместо счётчика: у счётчика стрелки скрыты стилем, и минуты нельзя выбрать.
+    startCombo = makeQt<QComboBox>();
+    endCombo = makeQt<QComboBox>();
+    for (QComboBox* combo : { startCombo, endCombo }) combo->setMaxVisibleItems(12);
+    for (int minute = 0; minute < 24 * 60; minute += GRID_STEP_MINUTES) startCombo->addItem(formatClock(minute), minute);
+    for (int minute = GRID_STEP_MINUTES; minute <= 24 * 60; minute += GRID_STEP_MINUTES) {
+        endCombo->addItem(formatClock(minute), minute);
+    }
     dayOffCombo = makeQt<QComboBox>();
     dayOffCombo->addItem(QString::fromUtf8("Без выходных"), -1);
     for (int day = 0; day < 7; ++day) dayOffCombo->addItem(weekdayName(day), day);
     QPushButton* saveButton = makeButton(QString::fromUtf8("Сохранить график"), "primary");
-    grid->addWidget(startEdit, 2, 0);
-    grid->addWidget(endEdit, 2, 1);
+    grid->addWidget(startCombo, 2, 0);
+    grid->addWidget(endCombo, 2, 1);
     grid->addWidget(dayOffCombo, 2, 2);
     grid->addWidget(saveButton, 2, 3);
     grid->setColumnStretch(2, 1);
@@ -148,8 +151,8 @@ void MasterSettingsPage::fillOffers() {
 void MasterSettingsPage::fillSchedule() {
     std::shared_ptr<Master> master = currentMaster();
     if (!master) return;
-    startEdit->setTime(QTime(master->getWorkStart() / 60, master->getWorkStart() % 60));
-    endEdit->setTime(QTime(master->getWorkEnd() / 60, master->getWorkEnd() % 60));
+    startCombo->setCurrentIndex(startCombo->findData(master->getWorkStart()));
+    endCombo->setCurrentIndex(endCombo->findData(master->getWorkEnd()));
     for (int i = 0; i < dayOffCombo->count(); ++i) {
         if (dayOffCombo->itemData(i).toInt() == master->getDayOff()) dayOffCombo->setCurrentIndex(i);
     }
@@ -205,8 +208,8 @@ void MasterSettingsPage::onSaveSchedule() {
     std::shared_ptr<Master> master = currentMaster();
     if (!master) return;
     try {
-        int start = startEdit->time().hour() * 60 + startEdit->time().minute();
-        int end = endEdit->time().hour() * 60 + endEdit->time().minute();
+        const int start = startCombo->currentData().toInt();
+        const int end = endCombo->currentData().toInt();
         if (!askConfirm(this, QString::fromUtf8("Изменение графика"),
             QString::fromUtf8("Вы точно хотите изменить график мастера «%1»: %2–%3, выходной: %4?")
                 .arg(qs(master->getName()), formatClock(start), formatClock(end),
