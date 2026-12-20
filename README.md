@@ -2,9 +2,9 @@
 
 # ✂️ Barbershop CRM
 
-**Десктопная CRM-система для управления барбершопом на C++17 и Qt 6**
+**Десктопная CRM-система для управления барбершопом на C++20 и Qt 6**
 
-![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?style=for-the-badge&logo=cplusplus&logoColor=white)
+![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C?style=for-the-badge&logo=cplusplus&logoColor=white)
 ![Qt 6](https://img.shields.io/badge/Qt-6%20Widgets-41CD52?style=for-the-badge&logo=qt&logoColor=white)
 ![Platform](https://img.shields.io/badge/Platform-Windows%20(MSVC%20x64)-0078D6?style=for-the-badge&logo=windows&logoColor=white)
 
